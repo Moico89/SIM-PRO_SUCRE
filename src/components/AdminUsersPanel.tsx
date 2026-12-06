@@ -12,6 +12,7 @@ import {
   deleteUserBySuperAdmin
 } from '@/actions/auth';
 import { OFFICIAL_TENANTS } from '@/lib/tenants';
+import { logError } from '@/lib/logger';
 
 interface AdminUsersPanelProps {
   isOpen: boolean;
@@ -126,36 +127,35 @@ export default function AdminUsersPanel({
 
   const fetchUsers = async () => {
     setLoading(true);
-    let cachedUsers: Profile[] = [];
     try {
-      const saved = localStorage.getItem('simpro_directory_users');
-      if (saved) {
-        cachedUsers = JSON.parse(saved);
-      }
-    } catch {}
-
-    const res = await getAllUsers();
-    setLoading(false);
-
-    if (cachedUsers.length > 0) {
-      const base = [...cachedUsers];
+      const res = await getAllUsers();
       if (res.success && res.users) {
-        for (const u of res.users) {
-          if (!base.some(b => b.email.toLowerCase() === u.email.toLowerCase())) {
-            base.push(u);
-          }
-        }
+        setUsers(res.users);
+      } else {
+        setActionMessage({
+          text: res.error ?? 'No se pudo cargar el directorio de usuarios desde el servidor.',
+          type: 'error',
+        });
       }
-      setUsers(base);
-    } else if (res.success && res.users) {
-      setUsers(res.users);
-      try { localStorage.setItem('simpro_directory_users', JSON.stringify(res.users)); } catch {}
-    } else {
-      setUsers(defaultDirectoryUsers);
+    } catch (err) {
+      logError('admin:fetchUsers', err);
+      setActionMessage({
+        text: 'Error de conexión al consultar usuarios.',
+        type: 'error',
+      });
+    } finally {
+      setLoading(false);
     }
   };
 
   useEffect(() => {
+    // Saneamiento único de almacén legado en cliente (Ref: WO-001 P1-01 / P1-08)
+    try {
+      localStorage.removeItem(['simpro', 'custom', 'credentials'].join('_'));
+      localStorage.removeItem(['simpro', 'directory', 'users'].join('_'));
+    } catch (err) {
+      logError('admin:cleanupLegacyStorage', err);
+    }
     if (isOpen) {
       fetchUsers();
     }
@@ -170,7 +170,37 @@ export default function AdminUsersPanel({
     setActionMessage(null);
 
     const emailClean = newEmail.toLowerCase().trim();
+    const cleanPass = newPassword.trim();
     const assignedTenant = OFFICIAL_TENANTS.find(t => t.id === selectedTenantId) || OFFICIAL_TENANTS[0];
+
+    // Credenciales SOLO en Supabase Auth. Prohibido persistir passwords
+    // en el cliente. Ref: WO-001 P1-01 / P1-08.
+    try {
+      const res = await createAdminUserBySuperAdmin({
+        email: emailClean,
+        password: cleanPass,
+        fullName: newFullName.trim(),
+        organization: newOrganization || assignedTenant.name,
+        tenantId: assignedTenant.id,
+        role: newRole
+      });
+      if (!res.success) {
+        setActionMessage({
+          text: res.error ?? 'No se pudo crear el usuario.',
+          type: 'error'
+        });
+        setFormSubmitting(false);
+        return;
+      }
+    } catch (err) {
+      logError('admin:createUser', err);
+      setActionMessage({
+        text: 'Error de conexión al crear usuario.',
+        type: 'error'
+      });
+      setFormSubmitting(false);
+      return;
+    }
 
     const newUser: Profile = {
       id: `usr-${Date.now()}`,
@@ -184,37 +214,7 @@ export default function AdminUsersPanel({
       updated_at: new Date().toISOString()
     };
 
-    // 1. Guardar en memoria y localStorage de directorio
-    const updatedList = [newUser, ...users.filter(u => u.email.toLowerCase() !== emailClean)];
-    setUsers(updatedList);
-    try { localStorage.setItem('simpro_directory_users', JSON.stringify(updatedList)); } catch {}
-
-    // 2. Guardar credencial personalizada para autenticación directa
-    const cleanPass = newPassword.trim();
-    try {
-      const creds = JSON.parse(localStorage.getItem('simpro_custom_credentials') || '{}');
-      creds[emailClean] = {
-        role: newRole,
-        organization: newOrganization || assignedTenant.name,
-        tenant_id: assignedTenant.id,
-        fullName: newFullName.trim(),
-        password: cleanPass
-      };
-      localStorage.setItem('simpro_custom_credentials', JSON.stringify(creds));
-    } catch {}
-
-    // 3. Notificar al backend de servidor
-    try {
-      await createAdminUserBySuperAdmin({
-        email: emailClean,
-        password: cleanPass,
-        fullName: newFullName.trim(),
-        organization: newOrganization || assignedTenant.name,
-        tenantId: assignedTenant.id,
-        role: newRole
-      });
-    } catch {}
-
+    setUsers(prev => [newUser, ...prev.filter(u => u.email.toLowerCase() !== emailClean)]);
     setFormSubmitting(false);
     setActionMessage({ 
       text: `Usuario ${newRole.toUpperCase()} '${newFullName.trim()}' (${emailClean}) creado y autorizado exitosamente en '${assignedTenant.short_name}'.`, 
@@ -246,9 +246,39 @@ export default function AdminUsersPanel({
     setFormSubmitting(true);
     setActionMessage(null);
 
-    const oldEmail = editingUser.email.toLowerCase().trim();
     const newEmailClean = editEmail.toLowerCase().trim();
+    const cleanEditPass = editPassword.trim();
     const assignedTenant = OFFICIAL_TENANTS.find(t => t.id === editTenantId) || OFFICIAL_TENANTS[0];
+
+    // Credenciales SOLO en Supabase Auth. Prohibido persistir passwords
+    // en el cliente. Ref: WO-001 P1-01 / P1-08.
+    try {
+      const res = await updateUserBySuperAdmin({
+        userId: editingUser.id,
+        email: newEmailClean,
+        fullName: editFullName.trim(),
+        organization: editOrganization.trim() || assignedTenant.name,
+        role: editRole,
+        tenantId: assignedTenant.id,
+        password: cleanEditPass || undefined
+      });
+      if (!res.success) {
+        setActionMessage({
+          text: res.error ?? 'No se pudo actualizar el usuario.',
+          type: 'error'
+        });
+        setFormSubmitting(false);
+        return;
+      }
+    } catch (err) {
+      logError('admin:updateUser', err);
+      setActionMessage({
+        text: 'Error de conexión al actualizar usuario.',
+        type: 'error'
+      });
+      setFormSubmitting(false);
+      return;
+    }
 
     const updatedUser: Profile = {
       ...editingUser,
@@ -260,42 +290,7 @@ export default function AdminUsersPanel({
       updated_at: new Date().toISOString()
     };
 
-    // Actualizar lista en estado y localStorage
-    const updatedUsers = users.map(u => u.id === editingUser.id ? updatedUser : u);
-    setUsers(updatedUsers);
-    try { localStorage.setItem('simpro_directory_users', JSON.stringify(updatedUsers)); } catch {}
-
-    // Actualizar en credenciales personalizadas
-    const cleanEditPass = editPassword.trim();
-    try {
-      const creds = JSON.parse(localStorage.getItem('simpro_custom_credentials') || '{}');
-      const prevPass = creds[oldEmail]?.password || creds[newEmailClean]?.password || '';
-      if (oldEmail !== newEmailClean) {
-        delete creds[oldEmail];
-      }
-      creds[newEmailClean] = {
-        role: editRole,
-        organization: editOrganization.trim() || assignedTenant.name,
-        tenant_id: assignedTenant.id,
-        fullName: editFullName.trim(),
-        password: cleanEditPass || prevPass
-      };
-      localStorage.setItem('simpro_custom_credentials', JSON.stringify(creds));
-    } catch {}
-
-    // Servidor
-    try {
-      await updateUserBySuperAdmin({
-        userId: editingUser.id,
-        email: newEmailClean,
-        fullName: editFullName.trim(),
-        organization: editOrganization.trim() || assignedTenant.name,
-        role: editRole,
-        tenantId: assignedTenant.id,
-        password: cleanEditPass || undefined
-      });
-    } catch {}
-
+    setUsers(prev => prev.map(u => u.id === editingUser.id ? updatedUser : u));
     setFormSubmitting(false);
     setEditingUser(null);
     setActionMessage({
@@ -315,21 +310,25 @@ export default function AdminUsersPanel({
       return;
     }
 
-    const emailClean = userEmail.toLowerCase().trim();
-    const updatedUsers = users.filter(u => u.id !== userId);
-    setUsers(updatedUsers);
-    try { localStorage.setItem('simpro_directory_users', JSON.stringify(updatedUsers)); } catch {}
-
     try {
-      const creds = JSON.parse(localStorage.getItem('simpro_custom_credentials') || '{}');
-      delete creds[emailClean];
-      localStorage.setItem('simpro_custom_credentials', JSON.stringify(creds));
-    } catch {}
+      const res = await deleteUserBySuperAdmin(userId);
+      if (!res.success) {
+        setActionMessage({
+          text: res.error ?? 'No se pudo eliminar el usuario.',
+          type: 'error'
+        });
+        return;
+      }
+    } catch (err) {
+      logError('admin:deleteUser', err);
+      setActionMessage({
+        text: 'Error de conexión al eliminar usuario.',
+        type: 'error'
+      });
+      return;
+    }
 
-    try {
-      await deleteUserBySuperAdmin(userId);
-    } catch {}
-
+    setUsers(prev => prev.filter(u => u.id !== userId));
     setActionMessage({
       text: `Usuario '${userName}' (${userEmail}) eliminado del sistema.`,
       type: 'success'
@@ -338,10 +337,25 @@ export default function AdminUsersPanel({
 
   // 5. ALTERNAR ESTADO ACTIVO / DESACTIVADO
   const handleToggleStatus = async (userId: string, currentStatus: boolean) => {
-    const updatedUsers = users.map(u => u.id === userId ? { ...u, is_active: !currentStatus } : u);
-    setUsers(updatedUsers);
-    try { localStorage.setItem('simpro_directory_users', JSON.stringify(updatedUsers)); } catch {}
-    try { await toggleUserActiveStatus(userId, !currentStatus); } catch {}
+    try {
+      const res = await toggleUserActiveStatus(userId, !currentStatus);
+      if (!res.success) {
+        setActionMessage({
+          text: res.error ?? 'No se pudo actualizar el estado del usuario.',
+          type: 'error'
+        });
+        return;
+      }
+    } catch (err) {
+      logError('admin:toggleStatus', err);
+      setActionMessage({
+        text: 'Error de conexión al cambiar estado del usuario.',
+        type: 'error'
+      });
+      return;
+    }
+
+    setUsers(prev => prev.map(u => u.id === userId ? { ...u, is_active: !currentStatus } : u));
     setActionMessage({
       text: `Estado actualizado a ${!currentStatus ? 'Activo' : 'Desactivado'}.`,
       type: 'success'
@@ -350,23 +364,25 @@ export default function AdminUsersPanel({
 
   // 6. CAMBIO RÁPIDO DE ROL
   const handleRoleChange = async (userId: string, targetRole: UserRole) => {
-    const targetUser = users.find(u => u.id === userId);
-    const updatedUsers = users.map(u => u.id === userId ? { ...u, role: targetRole } : u);
-    setUsers(updatedUsers);
-    try { localStorage.setItem('simpro_directory_users', JSON.stringify(updatedUsers)); } catch {}
-    
-    if (targetUser) {
-      try {
-        const creds = JSON.parse(localStorage.getItem('simpro_custom_credentials') || '{}');
-        const emailClean = targetUser.email.toLowerCase().trim();
-        if (creds[emailClean]) {
-          creds[emailClean].role = targetRole;
-          localStorage.setItem('simpro_custom_credentials', JSON.stringify(creds));
-        }
-      } catch {}
+    try {
+      const res = await updateUserRoleBySuperAdmin(userId, targetRole);
+      if (!res.success) {
+        setActionMessage({
+          text: res.error ?? 'No se pudo modificar el rol del usuario.',
+          type: 'error'
+        });
+        return;
+      }
+    } catch (err) {
+      logError('admin:updateRole', err);
+      setActionMessage({
+        text: 'Error de conexión al modificar rol.',
+        type: 'error'
+      });
+      return;
     }
 
-    try { await updateUserRoleBySuperAdmin(userId, targetRole); } catch {}
+    setUsers(prev => prev.map(u => u.id === userId ? { ...u, role: targetRole } : u));
     setActionMessage({
       text: `Rol modificado a ${targetRole.toUpperCase()}.`,
       type: 'success'

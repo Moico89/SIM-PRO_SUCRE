@@ -3,12 +3,34 @@ import { NextResponse, type NextRequest } from 'next/server';
 
 const ADMIN_ROLES = new Set(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
 
+function buildCsp(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
 export async function middleware(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const csp = buildCsp(nonce);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+
   let response = NextResponse.next({
     request: {
-      headers: request.headers,
+      headers: requestHeaders,
     },
   });
+  response.headers.set('Content-Security-Policy', csp);
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
@@ -22,18 +44,20 @@ export async function middleware(request: NextRequest) {
         request.cookies.set({ name, value, ...options });
         response = NextResponse.next({
           request: {
-            headers: request.headers,
+            headers: requestHeaders,
           },
         });
+        response.headers.set('Content-Security-Policy', csp);
         response.cookies.set({ name, value, ...options });
       },
       remove(name: string, options: CookieOptions) {
         request.cookies.set({ name, value: '', ...options });
         response = NextResponse.next({
           request: {
-            headers: request.headers,
+            headers: requestHeaders,
           },
         });
+        response.headers.set('Content-Security-Policy', csp);
         response.cookies.set({ name, value: '', ...options });
       },
     },
@@ -53,7 +77,9 @@ export async function middleware(request: NextRequest) {
 
     if (isAdminRoute) {
       if (!user) {
-        return NextResponse.redirect(new URL('/', request.url));
+        const redirectRes = NextResponse.redirect(new URL('/', request.url));
+        redirectRes.headers.set('Content-Security-Policy', csp);
+        return redirectRes;
       }
 
       const { data: profile } = await Promise.race([
@@ -62,12 +88,17 @@ export async function middleware(request: NextRequest) {
       ]);
 
       if (!profile || profile.is_active === false || !ADMIN_ROLES.has(profile.role)) {
-        return NextResponse.redirect(new URL('/', request.url));
+        const redirectRes = NextResponse.redirect(new URL('/', request.url));
+        redirectRes.headers.set('Content-Security-Policy', csp);
+        return redirectRes;
       }
     }
-  } catch {
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', scope: 'middleware', message: err instanceof Error ? err.message : String(err), ts: new Date().toISOString() }));
     if (isAdminRoute) {
-      return NextResponse.redirect(new URL('/', request.url));
+      const redirectRes = NextResponse.redirect(new URL('/', request.url));
+      redirectRes.headers.set('Content-Security-Policy', csp);
+      return redirectRes;
     }
   }
 

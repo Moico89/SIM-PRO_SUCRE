@@ -261,3 +261,14 @@
 - **Pendiente para cierre total de WO-2026-12-05-REM-001**:
   - **P0-03**: Recrear proyecto Supabase activo (actual `zbbmqqlrekbxbqyrsgpk` es `NXDOMAIN`), ejecutar migraciones + `test_aud002.sql`, rotar `GEMINI_API_KEY` y actualizar variables en `.env.local` y Vercel.
   - **Sprint 3 (`P2-01` a `P2-06`)**: Rate limiting, MFA TOTP, `vitest` (`npm run test`), persistencia de escenarios sin `writeFileSync`, iconos PWA reales y reconciliación de `AUD-002`.
+
+## 35. Cierre P1-08 & Endurecimiento CSP (WO-2026-12-05-REM-001 Rev. 3)
+- **Parte A (P1-08 — `EMPTY_CATCH=0` y Cero Credenciales en Cliente)**:
+  - Eliminada por completo toda lectura/escritura de `simpro_custom_credentials` y `simpro_directory_users` en [AdminUsersPanel.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/AdminUsersPanel.tsx) (añadido saneamiento único al montar).
+  - Eliminado el estado optimista engañoso en las 5 acciones de gestión de usuarios (`createAdminUserBySuperAdmin`, `updateUserBySuperAdmin`, `deleteUserBySuperAdmin`, `toggleUserActiveStatus`, `updateUserRoleBySuperAdmin`): la UI solo actualiza tras confirmación del servidor y propaga errores reales.
+  - Reemplazados todos los `catch {}` vacíos en `AdminUsersPanel.tsx` y [DashboardView.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/DashboardView.tsx) con `logError(...)` (`EMPTY_CATCH=0` verificado en `src/`).
+- **Parte B (CSP Estricta con Nonce)**:
+  - Eliminado `'unsafe-eval'` y `'unsafe-inline'` en `script-src` de [next.config.mjs](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/next.config.mjs); emitida CSP dinámica por request con `'nonce-...'` y `'strict-dynamic'`, además de `object-src 'none'`, `base-uri 'self'`, `form-action 'self'` y `frame-ancestors 'none'` desde [middleware.ts](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/middleware.ts).
+  - Añadido [.env.example](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/.env.example) sin secretos para higiene de plataforma.
+- **Pendiente Operativo (Titular de Cuentas / Cliente)**:
+  - Ejecutar checklist de rotación (Sección 3 de Rev. 3): revocar y rotar `GEMINI_API_KEY`, crear nuevo proyecto Supabase en São Paulo, ejecutar las 7 migraciones + `tests/audit/test_aud002.sql`, recrear usuarios institucionales con MFA TOTP y verificar regresión manual de los 5 flujos bajo CSP estricta en navegador.

@@ -8,6 +8,7 @@ import { logoutUser } from '@/actions/auth';
 import { getSharedScenarios, saveSharedScenario, deleteSharedScenario } from '@/actions/scenarios';
 import { OFFICIAL_SCENARIOS } from '@/data/officialScenarios';
 import { createClient } from '@/lib/supabase/client';
+import { logError } from '@/lib/logger';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
 import { exportDynamicExcelWorkbook } from '@/lib/export/excel-generator';
 import type { UpdateParameterInput } from '@/lib/validations/parameters';
@@ -561,60 +562,61 @@ export default function DashboardView({
     }
   };
 
-  const handleSaveScenario = (sc: ScenarioConfig) => {
+  const handleSaveScenario = async (sc: ScenarioConfig) => {
+    const res = await saveSharedScenario(sc);
+    if (!res.success) {
+      logError('dashboard:saveScenario', new Error(res.error || 'Error guardando escenario'));
+      setStatusMessage({ text: res.error || 'No se pudo guardar el escenario en servidor.', type: 'error' });
+      return;
+    }
+
     setScenarios(prev => {
       const exists = prev.some(item => item.id === sc.id);
       const updated = exists ? prev.map(item => item.id === sc.id ? sc : item) : [...prev, sc];
-      try { localStorage.setItem('simpro_scenarios', JSON.stringify(updated)); } catch {}
+      try {
+        localStorage.setItem('simpro_scenarios', JSON.stringify(updated));
+      } catch (err) {
+        logError('dashboard:cache', err);
+      }
       return updated;
     });
     setActiveScenarioId(sc.id);
-
-    // Sincronizar en el servidor para que se replique en todos los equipos y lo vea el SuperAdmin
-    saveSharedScenario(sc, userEmail);
-
-    // Registrar en auditoría
-    const scLog: AuditLog = {
-      id: crypto.randomUUID(),
-      session_id: params.session_id,
-      user_email: userEmail,
-      user_role: activeRole,
-      user_organization: userOrg,
-      action: 'CREACION_ESCENARIO',
-      entity_name: 'scenarios',
-      field_name: sc.label,
-      old_value: {},
-      new_value: { adultFare: sc.adultFare, socialFares: sc.socialFares, demandFactor: sc.demandFactor, fuelPriceFactor: sc.fuelPriceFactor },
-      justification: `Calibración y activación del escenario '${sc.label}' (Tarifa Adulto: Bs. ${sc.adultFare.toFixed(2)})`,
-      created_at: new Date().toISOString()
-    };
-    setLogs(prev => {
-      const updated = [scLog, ...prev];
-      try { localStorage.setItem('simpro_logs', JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
     setStatusMessage({ text: `Escenario '${sc.label}' guardado y activado exitosamente en el simulador.`, type: 'success' });
   };
 
-  const handleDeleteScenario = (scId: string) => {
+  const handleDeleteScenario = async (scId: string) => {
+    const res = await deleteSharedScenario(scId);
+    if (!res.success) {
+      logError('dashboard:deleteScenario', new Error(res.error || 'Error eliminando escenario'));
+      setStatusMessage({ text: res.error || 'No se pudo eliminar el escenario en servidor.', type: 'error' });
+      return;
+    }
+
     setScenarios(prev => {
       const updated = prev.filter(item => item.id !== scId);
-      try { localStorage.setItem('simpro_scenarios', JSON.stringify(updated)); } catch {}
+      try {
+        localStorage.setItem('simpro_scenarios', JSON.stringify(updated));
+      } catch (err) {
+        logError('dashboard:cache', err);
+      }
       return updated;
     });
     if (activeScenarioId === scId) {
-      setActiveScenarioId('social2');
+      setActiveScenarioId('social1');
     }
-    deleteSharedScenario(scId);
     setStatusMessage({ text: 'Escenario eliminado del simulador.', type: 'success' });
   };
 
   const handleLogout = async () => {
     try {
       await logoutUser();
-    } catch {
-      // Continuar limpieza de estado local
+    } catch (err) {
+      logError('dashboard:logout', err);
+    }
+    try {
+      localStorage.removeItem('tarfy_session');
+    } catch (err) {
+      logError('dashboard:cache', err);
     }
     setActiveRole('observador_publico');
     setUserEmail('observador@publico.local');
