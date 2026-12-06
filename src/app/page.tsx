@@ -2,6 +2,7 @@ import DashboardView from '@/components/DashboardView';
 import type { SystemParameters, FareCategory, AuditLog } from '@/types/database';
 import { getSharedScenarios } from '@/actions/scenarios';
 import { getTenantDashboardData } from '@/actions/tenant';
+import { getCurrentUserProfile } from '@/actions/auth';
 
 export const dynamic = 'force-dynamic';
 
@@ -75,21 +76,28 @@ const defaultLogs: AuditLog[] = [
 ];
 
 export default async function HomePage() {
-  const [initialScenarios, { parameters, fares, logs, vehicleTypes, maintenanceTemplates }] = await Promise.all([
+  const [profileRes, initialScenarios, { parameters, fares, logs, vehicleTypes, maintenanceTemplates }] = await Promise.all([
+    getCurrentUserProfile(),
     getSharedScenarios(),
     getTenantDashboardData('sucre'),
   ]);
+
+  const serverRole = profileRes.success && profileRes.profile ? profileRes.profile.role : 'observador_publico';
+  const serverEmail = profileRes.success && profileRes.profile ? profileRes.profile.email : 'observador@publico.local';
+  const isAuthenticated = Boolean(profileRes.success && profileRes.profile);
+  const authorizedLogs = serverRole === 'superadmin' ? logs : [];
 
   return (
     <DashboardView 
       initialParameters={parameters || defaultParameters}
       initialFares={fares.length > 0 ? fares : defaultFares}
-      initialLogs={logs.length > 0 ? logs : defaultLogs}
+      initialLogs={authorizedLogs}
       initialScenarios={initialScenarios}
       initialVehicleTypes={vehicleTypes}
       initialMaintenanceTemplates={maintenanceTemplates}
-      currentRole="consultor_ecotraffic"
-      currentUserEmail="consultor@ecotraffic.com.bo"
+      currentRole={serverRole}
+      currentUserEmail={serverEmail}
+      isAuthenticated={isAuthenticated}
     />
   );
 }

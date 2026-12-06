@@ -4,6 +4,7 @@ import React, { useState, useEffect, useTransition } from 'react';
 import type { SystemParameters, FareCategory, AuditLog, UserRole } from '@/types/database';
 import type { ScenarioConfig } from '@/types/scenario';
 import { updateSystemParameter } from '@/actions/parameters';
+import { logoutUser } from '@/actions/auth';
 import { getSharedScenarios, saveSharedScenario, deleteSharedScenario } from '@/actions/scenarios';
 import { OFFICIAL_SCENARIOS } from '@/data/officialScenarios';
 import { createClient } from '@/lib/supabase/client';
@@ -38,6 +39,7 @@ interface DashboardViewProps {
   initialMaintenanceTemplates?: MaintenanceTemplate[];
   currentRole: UserRole;
   currentUserEmail: string;
+  isAuthenticated?: boolean;
 }
 
 type EditableParameterField = UpdateParameterInput['field'];
@@ -52,11 +54,12 @@ export default function DashboardView({
   initialScenarios,
   initialVehicleTypes = [],
   initialMaintenanceTemplates = [],
-  currentRole = 'consultor_ecotraffic',
-  currentUserEmail = 'consultor@ecotraffic.com.bo'
+  currentRole = 'observador_publico',
+  currentUserEmail = 'observador@publico.local',
+  isAuthenticated = false,
 }: DashboardViewProps) {
   const [isMounted, setIsMounted] = useState(false);
-  const [viewMode, setViewMode] = useState<'landing' | 'dashboard'>('landing');
+  const [viewMode, setViewMode] = useState<'landing' | 'dashboard'>(isAuthenticated ? 'dashboard' : 'landing');
   const [activeTab, setActiveTab] = useState<TabType>('resumen');
   
   // Parámetros, Tarifas y Bitácora
@@ -98,42 +101,26 @@ export default function DashboardView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const isSuperAdmin = activeRole === 'superadmin' || userEmail === 'ecotraffic.bo@gmail.com';
+  const isSuperAdmin = activeRole === 'superadmin';
   const canEdit = isSuperAdmin || activeRole === 'admin_municipal' || activeRole === 'consultor_ecotraffic';
 
   const [activeTenantId, setActiveTenantId] = useState<string>('tenant-gams-sucre');
 
   useEffect(() => {
     setIsMounted(true);
+    // P1-04: Nunca leer rol, email o bitácora desde localStorage para autorización.
+    // Solo preferencias no sensibles de UI (escenarios locales).
     try {
-      const savedSession = localStorage.getItem('tarfy_session');
-      if (savedSession) {
-        const parsedSess = JSON.parse(savedSession);
-        if (parsedSess.email) {
-          setUserEmail(parsedSess.email);
-          setActiveRole(parsedSess.role || 'admin_municipal');
-          setUserOrg(parsedSess.org || 'GAM Sucre');
-          if (parsedSess.tenantId) setActiveTenantId(parsedSess.tenantId);
-          setViewMode('dashboard');
-        }
-      }
-
-      // No leemos params del localStorage para garantizar la sincronización en tiempo real y SSR
       const savedScenarios = localStorage.getItem('simpro_scenarios');
       if (savedScenarios) {
-        try {
-          const parsed = JSON.parse(savedScenarios);
-          if (Array.isArray(parsed) && parsed?.length > 0) {
-            setScenarios(parsed);
-          }
-        } catch {}
+        const parsed = JSON.parse(savedScenarios);
+        if (Array.isArray(parsed) && parsed?.length > 0) {
+          setScenarios(parsed);
+        }
       }
-
-      const savedLogs = localStorage.getItem('simpro_logs');
-      if (savedLogs) {
-        setLogs(JSON.parse(savedLogs));
-      }
-    } catch {}
+    } catch {
+      // Ignorar preferencia local inválida
+    }
   }, []);
 
   // Suscripción en Tiempo Real con Supabase WebSockets
@@ -495,48 +482,57 @@ export default function DashboardView({
     const prevVal = params[editField];
     const nVal = Number(editValue);
 
-    // 1. Actualización inmediata y persistente del estado
-    setParams(prev => {
-      const updated = { ...prev, [editField]: nVal, version: prev.version + 1 };
-      try { localStorage.setItem('simpro_params', JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    // 2. Registro de Auditoría Inmutable
-    const newLog: AuditLog = {
-      id: crypto.randomUUID(),
-      session_id: params.session_id,
-      user_email: userEmail,
-      user_role: activeRole,
-      user_organization: userOrg,
-      action: 'CAMBIO_PARAMETRO',
-      entity_name: 'system_parameters',
-      field_name: editField,
-      old_value: { [editField]: prevVal },
-      new_value: { [editField]: nVal },
-      justification: justification,
-      created_at: new Date().toISOString()
-    };
-
-    setLogs(prev => {
-      const updated = [newLog, ...prev];
-      try { localStorage.setItem('simpro_logs', JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    // 3. Notificar a Supabase / Server Action de fondo
+    // P1-05 & P1-08: Validar y persistir en servidor ANTES de actualizar estado o bitácora
+    let serverRes: Awaited<ReturnType<typeof updateSystemParameter>>;
     try {
-      await updateSystemParameter({
+      serverRes = await updateSystemParameter({
         sessionId: params.session_id,
         parameterId: params.id,
         field: editField,
         newValue: nVal,
         justification: justification,
-        userEmail: userEmail,
-        userRole: activeRole,
-        userOrg: userOrg
       });
-    } catch {}
+    } catch (err) {
+      setIsSubmitting(false);
+      setStatusMessage({
+        text: err instanceof Error ? err.message : 'Error de comunicación al persistir parámetro.',
+        type: 'error',
+      });
+      return;
+    }
+
+    if (!serverRes.success) {
+      setIsSubmitting(false);
+      setStatusMessage({
+        text: serverRes.error || 'No se pudo persistir el cambio en la base de datos.',
+        type: 'error',
+      });
+      return;
+    }
+
+    setParams(prev => ({ ...prev, [editField]: nVal, version: prev.version + 1 }));
+
+    const confirmedLog: AuditLog = serverRes.auditEntry
+      ? {
+          ...serverRes.auditEntry,
+          old_value: { [editField]: prevVal },
+        }
+      : {
+          id: crypto.randomUUID(),
+          session_id: params.session_id,
+          user_email: userEmail,
+          user_role: activeRole,
+          user_organization: userOrg,
+          action: 'CAMBIO_PARAMETRO',
+          entity_name: 'system_parameters',
+          field_name: editField,
+          old_value: { [editField]: prevVal },
+          new_value: { [editField]: nVal },
+          justification: justification,
+          created_at: new Date().toISOString(),
+        };
+
+    setLogs(prev => [confirmedLog, ...prev]);
 
     setIsSubmitting(false);
     setIsEditModalOpen(false);
@@ -614,8 +610,15 @@ export default function DashboardView({
     setStatusMessage({ text: 'Escenario eliminado del simulador.', type: 'success' });
   };
 
-  const handleLogout = () => {
-    try { localStorage.removeItem('tarfy_session'); } catch {}
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch {
+      // Continuar limpieza de estado local
+    }
+    setActiveRole('observador_publico');
+    setUserEmail('observador@publico.local');
+    setLogs([]);
     setViewMode('landing');
     setStatusMessage({ text: 'Sesión finalizada correctamente.', type: 'success' });
   };
@@ -625,9 +628,6 @@ export default function DashboardView({
     setActiveRole(role);
     setUserOrg(org);
     if (tenantId) setActiveTenantId(tenantId);
-    try {
-      localStorage.setItem('tarfy_session', JSON.stringify({ email, role, org, tenantId: tenantId || 'tenant-gams-sucre' }));
-    } catch {}
     setViewMode('dashboard');
     setStatusMessage({ text: `Sesión institucional iniciada: ${role} (${email})`, type: 'success' });
   };

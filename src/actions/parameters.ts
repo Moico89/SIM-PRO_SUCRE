@@ -1,6 +1,8 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { requireRole } from '@/lib/auth/guard';
+import { logError, logInfo } from '@/lib/logger';
 import { UpdateParameterSchema, type UpdateParameterInput } from '@/lib/validations/parameters';
 import { revalidatePath } from 'next/cache';
 
@@ -10,83 +12,82 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
     return { success: false, error: validation.error.errors[0].message };
   }
 
-  const { sessionId, parameterId, field, newValue, justification, userEmail, userRole, userOrg } = validation.data;
+  const { sessionId, parameterId, field, newValue, justification } = validation.data;
+
+  let auth;
+  try {
+    auth = await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+  } catch (err) {
+    logError('parameters:updateSystemParameter:auth', err, { sessionId, field });
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'Acceso denegado.',
+    };
+  }
 
   try {
     const supabase = createClient();
-    let executingEmail = userEmail || 'admin.transporte@sucre.bo';
-    let executingRole = userRole || 'admin_municipal';
-    let executingOrg = userOrg || 'GAM Sucre';
-    let userId = 'user-auto';
 
-    try {
-      const { data: { user } } = await supabase.auth.getUser();
-      if (user) {
-        userId = user.id;
-        executingEmail = user.email || executingEmail;
-        const { data: profile } = await supabase
-          .from('profiles')
-          .select('id, email, role, organization')
-          .eq('id', user.id)
-          .single();
+    const { error: updateErr } = await supabase
+      .from('system_parameters')
+      .update({
+        [field]: newValue,
+        updated_at: new Date().toISOString(),
+      })
+      .eq('id', parameterId);
 
-        if (profile) {
-          executingRole = profile.role;
-          executingOrg = profile.organization;
-        }
-      }
-    } catch {
-      // Continuar con fallback si el cliente de auth está offline
-    }
-
-    // RBAC: superadmin, admin_municipal, consultor_ecotraffic
-    if (
-      executingRole !== 'superadmin' &&
-      executingRole !== 'admin_municipal' &&
-      executingRole !== 'consultor_ecotraffic' &&
-      !executingEmail.toLowerCase().includes('ecotraffic') &&
-      !executingEmail.toLowerCase().includes('sucre.bo')
-    ) {
+    if (updateErr) {
+      logError('parameters:updateSystemParameter:dbUpdate', updateErr, {
+        tenantId: auth.tenantId,
+        sessionId,
+        parameterId,
+        field,
+      });
       return {
         success: false,
-        error: `Acceso denegado. El rol '${executingRole}' no tiene privilegios para modificar parámetros oficiales.`
+        error: `Error al persistir el parámetro '${field}': ${updateErr.message}`,
       };
     }
 
-    // Intentar actualización en Supabase
-    try {
-      await supabase
-        .from('system_parameters')
-        .update({
-          [field]: newValue,
-          updated_at: new Date().toISOString()
-        })
-        .eq('id', parameterId);
+    const { error: auditErr } = await supabase.from('audit_logs').insert({
+      session_id: sessionId,
+      user_id: auth.userId,
+      user_email: auth.email,
+      user_role: auth.role,
+      user_organization: auth.organization,
+      action: 'CAMBIO_PARAMETRO',
+      entity_name: 'system_parameters',
+      entity_id: parameterId,
+      field_name: field,
+      new_value: { [field]: newValue },
+      justification,
+    });
 
-      await supabase
-        .from('audit_logs')
-        .insert({
-          session_id: sessionId,
-          user_id: userId,
-          user_email: executingEmail,
-          user_role: executingRole,
-          user_organization: executingOrg,
-          action: 'CAMBIO_PARAMETRO',
-          entity_name: 'system_parameters',
-          entity_id: parameterId,
-          field_name: field,
-          new_value: { [field]: newValue },
-          justification: justification
-        });
-    } catch {
-      // En modo local o sin DB conectada, se retorna éxito para persistencia en cliente
+    if (auditErr) {
+      logError('parameters:updateSystemParameter:auditInsert', auditErr, {
+        tenantId: auth.tenantId,
+        sessionId,
+        parameterId,
+        field,
+      });
+      return {
+        success: false,
+        error: `El registro en bitácora de auditoría falló (${auditErr.message}). Operación abortada por trazabilidad.`,
+      };
     }
 
     try {
       revalidatePath('/');
-    } catch {
-      // Ignorar error de revalidate en context estático
+    } catch (revalErr) {
+      logError('parameters:updateSystemParameter:revalidate', revalErr);
     }
+
+    logInfo('parameters:updateSystemParameter', 'updated', {
+      tenantId: auth.tenantId,
+      userId: auth.userId,
+      field,
+      newValue,
+    });
 
     return {
       success: true,
@@ -95,18 +96,23 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
       auditEntry: {
         id: `log-${Date.now()}`,
         session_id: sessionId,
-        user_email: executingEmail,
-        user_role: executingRole,
-        user_organization: executingOrg,
-        action: 'CAMBIO_PARAMETRO',
+        user_email: auth.email,
+        user_role: auth.role,
+        user_organization: auth.organization,
+        action: 'CAMBIO_PARAMETRO' as const,
         entity_name: 'system_parameters',
         field_name: field,
         new_value: { [field]: newValue },
-        justification: justification,
-        created_at: new Date().toISOString()
-      }
+        justification,
+        created_at: new Date().toISOString(),
+      },
     };
   } catch (err: unknown) {
+    logError('parameters:updateSystemParameter:unexpected', err, {
+      tenantId: auth.tenantId,
+      sessionId,
+      field,
+    });
     const errorMsg = err instanceof Error ? err.message : 'Error interno al actualizar parámetro.';
     return { success: false, error: errorMsg };
   }

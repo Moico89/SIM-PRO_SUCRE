@@ -42,88 +42,6 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
 
   if (!isOpen) return null;
 
-  // Resolución estricta de metadatos y roles (Zero-Trust RBAC)
-  const resolveUserMetadata = (userEmail: string, inputPass: string) => {
-    const emailClean = userEmail.toLowerCase().trim();
-    
-    // 1. Verificar en credenciales personalizadas creadas o modificadas por SuperAdmin
-    try {
-      const creds = JSON.parse(localStorage.getItem('simpro_custom_credentials') || '{}');
-      if (creds[emailClean]) {
-        const storedPass = String(creds[emailClean].password || '').trim();
-        const enteredPass = String(inputPass || '').trim();
-        if (storedPass && enteredPass && storedPass !== enteredPass) {
-          return { error: 'Contraseña incorrecta para el usuario registrado.' };
-        }
-        return { 
-          role: creds[emailClean].role as UserRole, 
-          org: creds[emailClean].organization as string,
-          fullName: creds[emailClean].fullName as string,
-          tenant_id: (creds[emailClean].tenant_id || 'tenant-gams-sucre') as string
-        };
-      }
-    } catch {}
-
-    // 2. Cuentas Maestras Oficiales
-    if (emailClean === 'ecotraffic.bo@gmail.com' || emailClean === 'rolandoparraga@gmail.com') {
-      return { 
-        role: 'superadmin' as UserRole, 
-        org: 'Ecotraffic Consultoría Regulatoria', 
-        fullName: emailClean === 'rolandoparraga@gmail.com' ? 'Rolando Parraga' : 'SuperAdmin Principal Ecotraffic', 
-        tenant_id: 'tenant-ecotraffic' 
-      };
-    }
-
-    if (emailClean === 'admin.transporte@sucre.bo') {
-      return { 
-        role: 'admin_municipal' as UserRole, 
-        org: 'GAM Sucre', 
-        fullName: 'Dirección de Tráfico y Transporte GAMS', 
-        tenant_id: 'tenant-gams-sucre' 
-      };
-    }
-
-    if (emailClean === 'consultor@ecotraffic.com.bo') {
-      return { 
-        role: 'consultor_ecotraffic' as UserRole, 
-        org: 'Ecotraffic Consultoría', 
-        fullName: 'Ing. Rolando Consultor Senior', 
-        tenant_id: 'tenant-ecotraffic' 
-      };
-    }
-
-    if (emailClean === 'sindicato.sancristobal@gmail.com' || emailClean === 'sindicato.sucre@gmail.com') {
-      return { 
-        role: 'delegado_sindical' as UserRole, 
-        org: 'Sindicato San Cristóbal', 
-        fullName: 'Delegado Choferes San Cristóbal', 
-        tenant_id: 'tenant-sindicato-san-cristobal' 
-      };
-    }
-
-    // 3. Directorio de usuarios autorizados
-    try {
-      const dirUsers: Profile[] = JSON.parse(localStorage.getItem('simpro_directory_users') || '[]');
-      const found = dirUsers.find(u => u.email.toLowerCase() === emailClean);
-      if (found) {
-        return { 
-          role: found.role, 
-          org: found.organization,
-          fullName: found.full_name,
-          tenant_id: found.tenant_id || 'tenant-gams-sucre'
-        };
-      }
-    } catch {}
-
-    // 4. Usuario general no registrado: acceso en modo Observador Público
-    return { 
-      role: 'observador_publico' as UserRole, 
-      org: 'Sociedad Civil / Observador', 
-      fullName: emailClean.split('@')[0] || 'Usuario Observador', 
-      tenant_id: 'tenant-gams-sucre' 
-    };
-  };
-
   const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!email || !password) {
@@ -136,33 +54,25 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
     setSuccessMsg(null);
 
     const emailClean = email.toLowerCase().trim();
-    const meta = resolveUserMetadata(emailClean, password);
-
-    if ('error' in meta && meta.error) {
-      setLoading(false);
-      setErrorMsg(meta.error);
-      return;
-    }
 
     try {
       const res = await loginUser({ email: emailClean, password });
       setLoading(false);
 
       if (!res.success) {
-        setErrorMsg(res.error || 'Credenciales no autorizadas.');
+        setErrorMsg(res.error || 'Credenciales inválidas o usuario no registrado.');
         return;
       }
 
-      const finalRole = (meta.role || res.role || 'observador_publico') as UserRole;
-      const finalOrg = (meta.org || res.organization || 'Sociedad Civil') as string;
-      const finalTenant = (meta.tenant_id || res.tenant_id || 'tenant-gams-sucre') as string;
+      const finalRole = (res.role || 'observador_publico') as UserRole;
+      const finalOrg = (res.organization || 'Sociedad Civil') as string;
+      const finalTenant = (res.tenant_id || 'tenant-gams-sucre') as string;
 
       onAuthSuccess(emailClean, finalRole, finalOrg, finalTenant);
       onClose();
-    } catch {
+    } catch (err: unknown) {
       setLoading(false);
-      onAuthSuccess(emailClean, (meta.role || 'observador_publico') as UserRole, meta.org as string, meta.tenant_id as string);
-      onClose();
+      setErrorMsg(err instanceof Error ? err.message : 'Error al iniciar sesión.');
     }
   };
 
@@ -180,60 +90,24 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
     const emailClean = regEmail.toLowerCase().trim();
     const assignedTenant = OFFICIAL_TENANTS.find(t => t.id === regTenantId) || OFFICIAL_TENANTS[0];
 
-    // Por seguridad, si no es cuenta maestra, se asigna observador_publico o el rol solicitado con auditoría
-    const finalRole: UserRole = emailClean === 'ecotraffic.bo@gmail.com' ? 'superadmin' : regRole;
-
     try {
-      // 1. Guardar en credenciales personalizadas locales
-      try {
-        const creds = JSON.parse(localStorage.getItem('simpro_custom_credentials') || '{}');
-        creds[emailClean] = {
-          role: finalRole,
-          organization: regOrganization || assignedTenant.name,
-          tenant_id: assignedTenant.id,
-          fullName: regFullName.trim(),
-          password: regPassword,
-          phone: regPhone.trim()
-        };
-        localStorage.setItem('simpro_custom_credentials', JSON.stringify(creds));
-      } catch {}
-
-      // 2. Guardar en directorio de usuarios
-      try {
-        const dirUsers: Profile[] = JSON.parse(localStorage.getItem('simpro_directory_users') || '[]');
-        const newProf: Profile = {
-          id: `usr-${Date.now()}`,
-          tenant_id: assignedTenant.id,
-          email: emailClean,
-          full_name: regFullName.trim(),
-          organization: regOrganization || assignedTenant.name,
-          role: finalRole,
-          is_active: true,
-          created_at: new Date().toISOString(),
-          updated_at: new Date().toISOString()
-        };
-        const updated = [newProf, ...dirUsers.filter(u => u.email.toLowerCase() !== emailClean)];
-        localStorage.setItem('simpro_directory_users', JSON.stringify(updated));
-      } catch {}
-
-      // 3. Registrar vía server action
-      await registerUser({
+      const res = await registerUser({
         email: emailClean,
         password: regPassword,
         fullName: regFullName.trim(),
         organization: regOrganization || assignedTenant.name,
         tenantId: assignedTenant.id,
-        role: finalRole
+        role: 'observador_publico'
       });
 
       setLoading(false);
-      setSuccessMsg(`Registro exitoso para ${regFullName.trim()}. Ingresando a la plataforma...`);
 
-      setTimeout(() => {
-        onAuthSuccess(emailClean, finalRole, regOrganization || assignedTenant.name, assignedTenant.id);
-        onClose();
-      }, 700);
+      if (!res.success) {
+        setErrorMsg(res.error || 'No se pudo completar el registro.');
+        return;
+      }
 
+      setSuccessMsg(`Registro exitoso para ${regFullName.trim()}. Revisa tu correo o inicia sesión.`);
     } catch (err: unknown) {
       setLoading(false);
       const msg = err instanceof Error ? err.message : 'Error al procesar registro';

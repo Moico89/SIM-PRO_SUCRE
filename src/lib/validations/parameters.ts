@@ -16,9 +16,6 @@ export const UpdateParameterSchema = z.object({
   ]),
   newValue: z.number().positive('El valor debe ser estrictamente positivo'),
   justification: z.string().min(10, 'La justificación técnica debe contener al menos 10 caracteres para cumplir con la auditoría municipal'),
-  userEmail: z.string().optional(),
-  userRole: z.string().optional(),
-  userOrg: z.string().optional()
 });
 
 export type UpdateParameterInput = z.infer<typeof UpdateParameterSchema>;
