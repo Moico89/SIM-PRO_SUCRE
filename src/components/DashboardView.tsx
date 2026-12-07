@@ -4,10 +4,13 @@ import React, { useState, useEffect, useTransition } from 'react';
 import type { SystemParameters, FareCategory, AuditLog, UserRole } from '@/types/database';
 import type { ScenarioConfig } from '@/types/scenario';
 import { updateSystemParameter } from '@/actions/parameters';
+import { logoutUser } from '@/actions/auth';
 import { getSharedScenarios, saveSharedScenario, deleteSharedScenario } from '@/actions/scenarios';
 import { OFFICIAL_SCENARIOS } from '@/data/officialScenarios';
 import { createClient } from '@/lib/supabase/client';
+import { logError } from '@/lib/logger';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
+import { calculateFuelCost } from '@/lib/engine/modules/fuel-cost';
 import { exportDynamicExcelWorkbook } from '@/lib/export/excel-generator';
 import type { UpdateParameterInput } from '@/lib/validations/parameters';
 import AuthModal from '@/components/AuthModal';
@@ -38,6 +41,7 @@ interface DashboardViewProps {
   initialMaintenanceTemplates?: MaintenanceTemplate[];
   currentRole: UserRole;
   currentUserEmail: string;
+  isAuthenticated?: boolean;
 }
 
 type EditableParameterField = UpdateParameterInput['field'];
@@ -52,11 +56,12 @@ export default function DashboardView({
   initialScenarios,
   initialVehicleTypes = [],
   initialMaintenanceTemplates = [],
-  currentRole = 'consultor_ecotraffic',
-  currentUserEmail = 'consultor@ecotraffic.com.bo'
+  currentRole = 'observador_publico',
+  currentUserEmail = 'observador@publico.local',
+  isAuthenticated = false,
 }: DashboardViewProps) {
   const [isMounted, setIsMounted] = useState(false);
-  const [viewMode, setViewMode] = useState<'landing' | 'dashboard'>('landing');
+  const [viewMode, setViewMode] = useState<'landing' | 'dashboard'>(isAuthenticated ? 'dashboard' : 'landing');
   const [activeTab, setActiveTab] = useState<TabType>('resumen');
   
   // Parámetros, Tarifas y Bitácora
@@ -98,42 +103,26 @@ export default function DashboardView({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
 
-  const isSuperAdmin = activeRole === 'superadmin' || userEmail === 'ecotraffic.bo@gmail.com';
+  const isSuperAdmin = activeRole === 'superadmin';
   const canEdit = isSuperAdmin || activeRole === 'admin_municipal' || activeRole === 'consultor_ecotraffic';
 
   const [activeTenantId, setActiveTenantId] = useState<string>('tenant-gams-sucre');
 
   useEffect(() => {
     setIsMounted(true);
+    // P1-04: Nunca leer rol, email o bitácora desde localStorage para autorización.
+    // Solo preferencias no sensibles de UI (escenarios locales).
     try {
-      const savedSession = localStorage.getItem('tarfy_session');
-      if (savedSession) {
-        const parsedSess = JSON.parse(savedSession);
-        if (parsedSess.email) {
-          setUserEmail(parsedSess.email);
-          setActiveRole(parsedSess.role || 'admin_municipal');
-          setUserOrg(parsedSess.org || 'GAM Sucre');
-          if (parsedSess.tenantId) setActiveTenantId(parsedSess.tenantId);
-          setViewMode('dashboard');
-        }
-      }
-
-      // No leemos params del localStorage para garantizar la sincronización en tiempo real y SSR
       const savedScenarios = localStorage.getItem('simpro_scenarios');
       if (savedScenarios) {
-        try {
-          const parsed = JSON.parse(savedScenarios);
-          if (Array.isArray(parsed) && parsed?.length > 0) {
-            setScenarios(parsed);
-          }
-        } catch {}
+        const parsed = JSON.parse(savedScenarios);
+        if (Array.isArray(parsed) && parsed?.length > 0) {
+          setScenarios(parsed);
+        }
       }
-
-      const savedLogs = localStorage.getItem('simpro_logs');
-      if (savedLogs) {
-        setLogs(JSON.parse(savedLogs));
-      }
-    } catch {}
+    } catch {
+      // Ignorar preferencia local inválida
+    }
   }, []);
 
   // Suscripción en Tiempo Real con Supabase WebSockets
@@ -257,7 +246,10 @@ export default function DashboardView({
     economicProfit,
     householdIncome,
     calculatedRoutes,
-    deficitRoutesCount
+    deficitRoutesCount,
+    weightedCycleKm,
+    minRouteFuel,
+    maxRouteFuel
   } = React.useMemo(() => {
     // 32 Rutas del sistema (estático)
     const _routesList = [
@@ -347,6 +339,41 @@ export default function DashboardView({
       routeConciliationFactor: 1.004978,
     });
 
+    const _totalRouteFleet = _routesList.reduce((acc, r) => acc + r.assignedFleet, 0);
+    const _weightedCycleKm = _totalRouteFleet > 0
+      ? _routesList.reduce((acc, r) => acc + r.cycleDistanceKm * r.assignedFleet, 0) / _totalRouteFleet
+      : 27.72;
+
+    const _calculatedRoutes = _engineOutput.routeResults?.map(r => {
+      const routeFuel = calculateFuelCost({
+        kmPerUnitMonth: r.kmMonth,
+        fuelEfficiency: params.fuel_efficiency_km_l,
+        fuelPricePerUnit: params.fuel_price_bs_l,
+        idleCongestionFactor: params.idle_congestion_factor,
+        fuelType: activeFuelType.code,
+        priceFactor: activeScenario.fuelPriceFactor,
+      });
+      return {
+        id: Number(r.id),
+        union: r.unionName,
+        line: r.lineName,
+        distance: r.cycleDistanceKm,
+        fleet: r.assignedFleet,
+        kmMes: r.kmMonth,
+        paxMes: r.paxMonth,
+        routeFuel,
+        routeOpex: r.routeOpex,
+        routeReg: r.routeRegulatoryCost,
+        routeRev: r.routeRevenue,
+        routeProfit: r.routeProfit,
+        isDeficit: r.isDeficit
+      };
+    }) || [];
+
+    const _routeFuels = _calculatedRoutes.map(r => r.routeFuel);
+    const _minRouteFuel = _routeFuels.length > 0 ? Math.min(..._routeFuels) : _engineOutput.costs.fuel;
+    const _maxRouteFuel = _routeFuels.length > 0 ? Math.max(..._routeFuels) : _engineOutput.costs.fuel;
+
     return {
       engineFareCategories: _engineFareCategories,
       engineOutput: _engineOutput,
@@ -379,21 +406,11 @@ export default function DashboardView({
       householdIncome: activeScenarioId === 'technical'
         ? _engineOutput.costs.capitalReturn + _engineOutput.costs.laborTotal
         : _engineOutput.householdIncomePerUnit,
-      calculatedRoutes: _engineOutput.routeResults?.map(r => ({
-        id: Number(r.id),
-        union: r.unionName,
-        line: r.lineName,
-        distance: r.cycleDistanceKm,
-        fleet: r.assignedFleet,
-        kmMes: r.kmMonth,
-        paxMes: r.paxMonth,
-        routeOpex: r.routeOpex,
-        routeReg: r.routeRegulatoryCost,
-        routeRev: r.routeRevenue,
-        routeProfit: r.routeProfit,
-        isDeficit: r.isDeficit
-      })) || [],
-      deficitRoutesCount: _engineOutput.deficitRoutesCount || 0
+      calculatedRoutes: _calculatedRoutes,
+      deficitRoutesCount: _engineOutput.deficitRoutesCount || 0,
+      weightedCycleKm: _weightedCycleKm,
+      minRouteFuel: _minRouteFuel,
+      maxRouteFuel: _maxRouteFuel,
     };
   }, [params, fares, activeScenario, activeScenarioId]);
 
@@ -495,48 +512,84 @@ export default function DashboardView({
     const prevVal = params[editField];
     const nVal = Number(editValue);
 
-    // 1. Actualización inmediata y persistente del estado
-    setParams(prev => {
-      const updated = { ...prev, [editField]: nVal, version: prev.version + 1 };
-      try { localStorage.setItem('simpro_params', JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    // 2. Registro de Auditoría Inmutable
-    const newLog: AuditLog = {
-      id: crypto.randomUUID(),
-      session_id: params.session_id,
-      user_email: userEmail,
-      user_role: activeRole,
-      user_organization: userOrg,
-      action: 'CAMBIO_PARAMETRO',
-      entity_name: 'system_parameters',
-      field_name: editField,
-      old_value: { [editField]: prevVal },
-      new_value: { [editField]: nVal },
-      justification: justification,
-      created_at: new Date().toISOString()
-    };
-
-    setLogs(prev => {
-      const updated = [newLog, ...prev];
-      try { localStorage.setItem('simpro_logs', JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
-    // 3. Notificar a Supabase / Server Action de fondo
+    // P1-05 & P1-08: Validar y persistir en servidor ANTES de actualizar estado o bitácora
+    let serverRes: Awaited<ReturnType<typeof updateSystemParameter>>;
     try {
-      await updateSystemParameter({
+      serverRes = await updateSystemParameter({
         sessionId: params.session_id,
         parameterId: params.id,
         field: editField,
         newValue: nVal,
         justification: justification,
-        userEmail: userEmail,
-        userRole: activeRole,
-        userOrg: userOrg
       });
-    } catch {}
+    } catch (err) {
+      setIsSubmitting(false);
+      setStatusMessage({
+        text: err instanceof Error ? err.message : 'Error de comunicación al persistir parámetro.',
+        type: 'error',
+      });
+      return;
+    }
+
+    if (!serverRes.success) {
+      setIsSubmitting(false);
+      setStatusMessage({
+        text: serverRes.error || 'No se pudo persistir el cambio en la base de datos.',
+        type: 'error',
+      });
+      return;
+    }
+
+    const coupledKmDay =
+      editField === 'turns_day' && Number(prevVal) > 0 && nVal !== Number(prevVal)
+        ? Math.round(params.km_network_day * (nVal / Number(prevVal)))
+        : null;
+
+    if (coupledKmDay !== null) {
+      try {
+        const kmRes = await updateSystemParameter({
+          sessionId: params.session_id,
+          parameterId: params.id,
+          field: 'km_network_day',
+          newValue: coupledKmDay,
+          justification: `Acoplamiento automático de red por ajuste de vueltas/día (${prevVal} → ${nVal}): ${justification}`,
+        });
+        if (!kmRes.success) {
+          logError('dashboard:turnsCoupling', new Error(kmRes.error || 'Error acoplando km_network_day'));
+        }
+      } catch (err) {
+        logError('dashboard:turnsCoupling', err);
+      }
+    }
+
+    setParams(prev => ({
+      ...prev,
+      [editField]: nVal,
+      ...(coupledKmDay !== null ? { km_network_day: coupledKmDay } : {}),
+      version: prev.version + 1,
+    }));
+
+    const confirmedLog: AuditLog = serverRes.auditEntry
+      ? {
+          ...serverRes.auditEntry,
+          old_value: { [editField]: prevVal },
+        }
+      : {
+          id: crypto.randomUUID(),
+          session_id: params.session_id,
+          user_email: userEmail,
+          user_role: activeRole,
+          user_organization: userOrg,
+          action: 'CAMBIO_PARAMETRO',
+          entity_name: 'system_parameters',
+          field_name: editField,
+          old_value: { [editField]: prevVal },
+          new_value: { [editField]: nVal },
+          justification: justification,
+          created_at: new Date().toISOString(),
+        };
+
+    setLogs(prev => [confirmedLog, ...prev]);
 
     setIsSubmitting(false);
     setIsEditModalOpen(false);
@@ -565,57 +618,65 @@ export default function DashboardView({
     }
   };
 
-  const handleSaveScenario = (sc: ScenarioConfig) => {
+  const handleSaveScenario = async (sc: ScenarioConfig) => {
+    const res = await saveSharedScenario(sc);
+    if (!res.success) {
+      logError('dashboard:saveScenario', new Error(res.error || 'Error guardando escenario'));
+      setStatusMessage({ text: res.error || 'No se pudo guardar el escenario en servidor.', type: 'error' });
+      return;
+    }
+
     setScenarios(prev => {
       const exists = prev.some(item => item.id === sc.id);
       const updated = exists ? prev.map(item => item.id === sc.id ? sc : item) : [...prev, sc];
-      try { localStorage.setItem('simpro_scenarios', JSON.stringify(updated)); } catch {}
+      try {
+        localStorage.setItem('simpro_scenarios', JSON.stringify(updated));
+      } catch (err) {
+        logError('dashboard:cache', err);
+      }
       return updated;
     });
     setActiveScenarioId(sc.id);
-
-    // Sincronizar en el servidor para que se replique en todos los equipos y lo vea el SuperAdmin
-    saveSharedScenario(sc, userEmail);
-
-    // Registrar en auditoría
-    const scLog: AuditLog = {
-      id: crypto.randomUUID(),
-      session_id: params.session_id,
-      user_email: userEmail,
-      user_role: activeRole,
-      user_organization: userOrg,
-      action: 'CREACION_ESCENARIO',
-      entity_name: 'scenarios',
-      field_name: sc.label,
-      old_value: {},
-      new_value: { adultFare: sc.adultFare, socialFares: sc.socialFares, demandFactor: sc.demandFactor, fuelPriceFactor: sc.fuelPriceFactor },
-      justification: `Calibración y activación del escenario '${sc.label}' (Tarifa Adulto: Bs. ${sc.adultFare.toFixed(2)})`,
-      created_at: new Date().toISOString()
-    };
-    setLogs(prev => {
-      const updated = [scLog, ...prev];
-      try { localStorage.setItem('simpro_logs', JSON.stringify(updated)); } catch {}
-      return updated;
-    });
-
     setStatusMessage({ text: `Escenario '${sc.label}' guardado y activado exitosamente en el simulador.`, type: 'success' });
   };
 
-  const handleDeleteScenario = (scId: string) => {
+  const handleDeleteScenario = async (scId: string) => {
+    const res = await deleteSharedScenario(scId);
+    if (!res.success) {
+      logError('dashboard:deleteScenario', new Error(res.error || 'Error eliminando escenario'));
+      setStatusMessage({ text: res.error || 'No se pudo eliminar el escenario en servidor.', type: 'error' });
+      return;
+    }
+
     setScenarios(prev => {
       const updated = prev.filter(item => item.id !== scId);
-      try { localStorage.setItem('simpro_scenarios', JSON.stringify(updated)); } catch {}
+      try {
+        localStorage.setItem('simpro_scenarios', JSON.stringify(updated));
+      } catch (err) {
+        logError('dashboard:cache', err);
+      }
       return updated;
     });
     if (activeScenarioId === scId) {
-      setActiveScenarioId('social2');
+      setActiveScenarioId('social1');
     }
-    deleteSharedScenario(scId);
     setStatusMessage({ text: 'Escenario eliminado del simulador.', type: 'success' });
   };
 
-  const handleLogout = () => {
-    try { localStorage.removeItem('tarfy_session'); } catch {}
+  const handleLogout = async () => {
+    try {
+      await logoutUser();
+    } catch (err) {
+      logError('dashboard:logout', err);
+    }
+    try {
+      localStorage.removeItem('tarfy_session');
+    } catch (err) {
+      logError('dashboard:cache', err);
+    }
+    setActiveRole('observador_publico');
+    setUserEmail('observador@publico.local');
+    setLogs([]);
     setViewMode('landing');
     setStatusMessage({ text: 'Sesión finalizada correctamente.', type: 'success' });
   };
@@ -625,9 +686,6 @@ export default function DashboardView({
     setActiveRole(role);
     setUserOrg(org);
     if (tenantId) setActiveTenantId(tenantId);
-    try {
-      localStorage.setItem('tarfy_session', JSON.stringify({ email, role, org, tenantId: tenantId || 'tenant-gams-sucre' }));
-    } catch {}
     setViewMode('dashboard');
     setStatusMessage({ text: `Sesión institucional iniciada: ${role} (${email})`, type: 'success' });
   };
@@ -1331,6 +1389,11 @@ export default function DashboardView({
                       <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                         <div className={`h-full ${cost.color}`} style={{ width: `${cost.share}%` }}></div>
                       </div>
+                      {cost.color === 'bg-blue-600' && (
+                        <p className="text-[10px] text-slate-500 mt-1 font-mono">
+                          Equivalencia: {fmt(kmDay / fleet, 2)} km/ud/día ({fmt(turns, 1)} vtas &times; {fmt(weightedCycleKm, 2)} km + 0,5% conc.) &middot; Banda 32 rutas: Bs. {fmt(minRouteFuel, 0)} &ndash; Bs. {fmt(maxRouteFuel, 0)}/mes
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1647,6 +1710,11 @@ export default function DashboardView({
                 <div className="p-2.5 bg-slate-100 rounded-xl text-xs font-mono font-bold text-slate-900">
                   {editField}
                 </div>
+                {editField === 'turns_day' && (
+                  <p className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-xl p-2 mt-2 font-medium">
+                    Acoplamiento operativo activo: modificar las vueltas/día ajustará proporcionalmente los km/día de red y el costo mensual de combustible.
+                  </p>
+                )}
               </div>
 
               <div>

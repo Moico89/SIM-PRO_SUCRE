@@ -1,6 +1,8 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import { requireRole } from '@/lib/auth/guard';
+import { logError } from '@/lib/logger';
 import type { ScenarioConfig } from '@/types/scenario';
 import fs from 'fs';
 import path from 'path';
@@ -96,8 +98,9 @@ export async function getSharedScenarios(): Promise<ScenarioConfig[]> {
   return Array.from(map.values());
 }
 
-export async function saveSharedScenario(scenario: ScenarioConfig, userEmail: string = 'usuario'): Promise<{ success: boolean; error?: string }> {
+export async function saveSharedScenario(scenario: ScenarioConfig, _userEmail?: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
     const existing = readServerFileScenarios();
     const idx = existing.findIndex(s => s.id === scenario.id);
     const updatedScenario: ScenarioConfig = {
@@ -113,28 +116,33 @@ export async function saveSharedScenario(scenario: ScenarioConfig, userEmail: st
 
     writeServerFileScenarios(existing);
 
-    // Intentar replicar en Supabase
-    try {
-      const supabase = createClient();
-      await supabase.from('negotiation_scenarios').upsert({
-        id: scenario.id,
-        label: scenario.label,
-        badge: scenario.badge,
-        adult_fare: scenario.adultFare,
-        social_fares: scenario.socialFares,
-        demand_factor: scenario.demandFactor,
-        fuel_price_factor: scenario.fuelPriceFactor,
-        created_by: userEmail,
-        updated_at: new Date().toISOString()
-      });
-    } catch {}
+    const supabase = createClient();
+    const { error: dbErr } = await supabase.from('negotiation_scenarios').upsert({
+      id: scenario.id,
+      label: scenario.label,
+      badge: scenario.badge,
+      adult_fare: scenario.adultFare,
+      social_fares: scenario.socialFares,
+      demand_factor: scenario.demandFactor,
+      fuel_price_factor: scenario.fuelPriceFactor,
+      created_by: auth.email,
+      updated_at: new Date().toISOString()
+    });
+
+    if (dbErr) {
+      logError('scenarios:saveSharedScenario:db', dbErr, { tenantId: auth.tenantId, scenarioId: scenario.id });
+      return { success: false, error: `Error al persistir escenario: ${dbErr.message}` };
+    }
 
     try {
       revalidatePath('/');
-    } catch {}
+    } catch (revalErr) {
+      logError('scenarios:saveSharedScenario:revalidate', revalErr);
+    }
 
     return { success: true };
   } catch (err: unknown) {
+    logError('scenarios:saveSharedScenario', err, { scenarioId: scenario.id });
     const msg = err instanceof Error ? err.message : 'Error al guardar escenario compartido.';
     return { success: false, error: msg };
   }
@@ -142,21 +150,27 @@ export async function saveSharedScenario(scenario: ScenarioConfig, userEmail: st
 
 export async function deleteSharedScenario(scenarioId: string): Promise<{ success: boolean; error?: string }> {
   try {
+    const auth = await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
     const existing = readServerFileScenarios();
     const filtered = existing.filter(s => s.id !== scenarioId);
     writeServerFileScenarios(filtered);
 
-    try {
-      const supabase = createClient();
-      await supabase.from('negotiation_scenarios').delete().eq('id', scenarioId);
-    } catch {}
+    const supabase = createClient();
+    const { error: dbErr } = await supabase.from('negotiation_scenarios').delete().eq('id', scenarioId);
+    if (dbErr) {
+      logError('scenarios:deleteSharedScenario:db', dbErr, { tenantId: auth.tenantId, scenarioId });
+      return { success: false, error: `Error al eliminar escenario: ${dbErr.message}` };
+    }
 
     try {
       revalidatePath('/');
-    } catch {}
+    } catch (revalErr) {
+      logError('scenarios:deleteSharedScenario:revalidate', revalErr);
+    }
 
     return { success: true };
   } catch (err: unknown) {
+    logError('scenarios:deleteSharedScenario', err, { scenarioId });
     const msg = err instanceof Error ? err.message : 'Error al eliminar escenario.';
     return { success: false, error: msg };
   }

@@ -1,0 +1,110 @@
+import { createServerClient, type CookieOptions } from '@supabase/ssr';
+import { NextResponse, type NextRequest } from 'next/server';
+
+const ADMIN_ROLES = new Set(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+
+function buildCsp(nonce: string): string {
+  return [
+    "default-src 'self'",
+    `script-src 'self' 'nonce-${nonce}' 'strict-dynamic'`,
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' data: blob:",
+    "font-src 'self' data:",
+    "connect-src 'self' https://*.supabase.co wss://*.supabase.co https://generativelanguage.googleapis.com",
+    "object-src 'none'",
+    "base-uri 'self'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; ');
+}
+
+export async function middleware(request: NextRequest) {
+  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  const csp = buildCsp(nonce);
+
+  const requestHeaders = new Headers(request.headers);
+  requestHeaders.set('x-nonce', nonce);
+
+  let response = NextResponse.next({
+    request: {
+      headers: requestHeaders,
+    },
+  });
+  response.headers.set('Content-Security-Policy', csp);
+
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
+
+  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+    cookies: {
+      get(name: string) {
+        return request.cookies.get(name)?.value;
+      },
+      set(name: string, value: string, options: CookieOptions) {
+        request.cookies.set({ name, value, ...options });
+        response = NextResponse.next({
+          request: {
+            headers: requestHeaders,
+          },
+        });
+        response.headers.set('Content-Security-Policy', csp);
+        response.cookies.set({ name, value, ...options });
+      },
+      remove(name: string, options: CookieOptions) {
+        request.cookies.set({ name, value: '', ...options });
+        response = NextResponse.next({
+          request: {
+            headers: requestHeaders,
+          },
+        });
+        response.headers.set('Content-Security-Policy', csp);
+        response.cookies.set({ name, value: '', ...options });
+      },
+    },
+  });
+
+  const isAdminRoute = request.nextUrl.pathname.startsWith('/admin');
+
+  try {
+    const {
+      data: { user },
+    } = await Promise.race([
+      supabase.auth.getUser(),
+      new Promise<{ data: { user: null } }>((resolve) =>
+        setTimeout(() => resolve({ data: { user: null } }), 1500)
+      ),
+    ]);
+
+    if (isAdminRoute) {
+      if (!user) {
+        const redirectRes = NextResponse.redirect(new URL('/', request.url));
+        redirectRes.headers.set('Content-Security-Policy', csp);
+        return redirectRes;
+      }
+
+      const { data: profile } = await Promise.race([
+        supabase.from('profiles').select('role, is_active').eq('id', user.id).single(),
+        new Promise<{ data: null }>((resolve) => setTimeout(() => resolve({ data: null }), 1500)),
+      ]);
+
+      if (!profile || profile.is_active === false || !ADMIN_ROLES.has(profile.role)) {
+        const redirectRes = NextResponse.redirect(new URL('/', request.url));
+        redirectRes.headers.set('Content-Security-Policy', csp);
+        return redirectRes;
+      }
+    }
+  } catch (err) {
+    console.error(JSON.stringify({ level: 'error', scope: 'middleware', message: err instanceof Error ? err.message : String(err), ts: new Date().toISOString() }));
+    if (isAdminRoute) {
+      const redirectRes = NextResponse.redirect(new URL('/', request.url));
+      redirectRes.headers.set('Content-Security-Policy', csp);
+      return redirectRes;
+    }
+  }
+
+  return response;
+}
+
+export const config = {
+  matcher: ['/((?!_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp)$).*)'],
+};
