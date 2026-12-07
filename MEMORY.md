@@ -272,3 +272,7 @@
   - Añadido [.env.example](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/.env.example) sin secretos para higiene de plataforma.
 - **Pendiente Operativo (Titular de Cuentas / Cliente)**:
   - Ejecutar checklist de rotación (Sección 3 de Rev. 3): revocar y rotar `GEMINI_API_KEY`, crear nuevo proyecto Supabase en São Paulo, ejecutar las 7 migraciones + `tests/audit/test_aud002.sql`, recrear usuarios institucionales con MFA TOTP y verificar regresión manual de los 5 flujos bajo CSP estricta en navegador.
+
+## 36. Acoplamiento Operativo de Vueltas/Día y Desglose de Combustible por Ruta
+- **Acoplamiento `turns_day` → `km_network_day` ([DashboardView.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/DashboardView.tsx))**: Al modificar *Vueltas por Día / Unidad*, la plataforma ajusta y persiste proporcionalmente `km_network_day` para recalcular combustible y mantenimiento variable en vivo, manteniendo intactos los módulos del motor (`src/lib/engine/modules/*`) y la calibración E6 (`3.6615 / 2.8519 / 19951.22 / 2840.17`).
+- **Trazabilidad en COV y 32 Rutas ([SheetRentabilidadRutas.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/excel-sheets/SheetRentabilidadRutas.tsx))**: Añadida la equivalencia operativa (`83,56 km/ud/día = 3,0 vtas × 27,72 km + 0,5% conc.`) en la tarjeta COV y la columna `Combust. / Mes` + banda mínima–máxima (`Bs. 5.222 – Bs. 12.137/mes`) en la tabla de las 32 rutas.

@@ -10,6 +10,7 @@ import { OFFICIAL_SCENARIOS } from '@/data/officialScenarios';
 import { createClient } from '@/lib/supabase/client';
 import { logError } from '@/lib/logger';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
+import { calculateFuelCost } from '@/lib/engine/modules/fuel-cost';
 import { exportDynamicExcelWorkbook } from '@/lib/export/excel-generator';
 import type { UpdateParameterInput } from '@/lib/validations/parameters';
 import AuthModal from '@/components/AuthModal';
@@ -245,7 +246,10 @@ export default function DashboardView({
     economicProfit,
     householdIncome,
     calculatedRoutes,
-    deficitRoutesCount
+    deficitRoutesCount,
+    weightedCycleKm,
+    minRouteFuel,
+    maxRouteFuel
   } = React.useMemo(() => {
     // 32 Rutas del sistema (estático)
     const _routesList = [
@@ -335,6 +339,41 @@ export default function DashboardView({
       routeConciliationFactor: 1.004978,
     });
 
+    const _totalRouteFleet = _routesList.reduce((acc, r) => acc + r.assignedFleet, 0);
+    const _weightedCycleKm = _totalRouteFleet > 0
+      ? _routesList.reduce((acc, r) => acc + r.cycleDistanceKm * r.assignedFleet, 0) / _totalRouteFleet
+      : 27.72;
+
+    const _calculatedRoutes = _engineOutput.routeResults?.map(r => {
+      const routeFuel = calculateFuelCost({
+        kmPerUnitMonth: r.kmMonth,
+        fuelEfficiency: params.fuel_efficiency_km_l,
+        fuelPricePerUnit: params.fuel_price_bs_l,
+        idleCongestionFactor: params.idle_congestion_factor,
+        fuelType: activeFuelType.code,
+        priceFactor: activeScenario.fuelPriceFactor,
+      });
+      return {
+        id: Number(r.id),
+        union: r.unionName,
+        line: r.lineName,
+        distance: r.cycleDistanceKm,
+        fleet: r.assignedFleet,
+        kmMes: r.kmMonth,
+        paxMes: r.paxMonth,
+        routeFuel,
+        routeOpex: r.routeOpex,
+        routeReg: r.routeRegulatoryCost,
+        routeRev: r.routeRevenue,
+        routeProfit: r.routeProfit,
+        isDeficit: r.isDeficit
+      };
+    }) || [];
+
+    const _routeFuels = _calculatedRoutes.map(r => r.routeFuel);
+    const _minRouteFuel = _routeFuels.length > 0 ? Math.min(..._routeFuels) : _engineOutput.costs.fuel;
+    const _maxRouteFuel = _routeFuels.length > 0 ? Math.max(..._routeFuels) : _engineOutput.costs.fuel;
+
     return {
       engineFareCategories: _engineFareCategories,
       engineOutput: _engineOutput,
@@ -367,21 +406,11 @@ export default function DashboardView({
       householdIncome: activeScenarioId === 'technical'
         ? _engineOutput.costs.capitalReturn + _engineOutput.costs.laborTotal
         : _engineOutput.householdIncomePerUnit,
-      calculatedRoutes: _engineOutput.routeResults?.map(r => ({
-        id: Number(r.id),
-        union: r.unionName,
-        line: r.lineName,
-        distance: r.cycleDistanceKm,
-        fleet: r.assignedFleet,
-        kmMes: r.kmMonth,
-        paxMes: r.paxMonth,
-        routeOpex: r.routeOpex,
-        routeReg: r.routeRegulatoryCost,
-        routeRev: r.routeRevenue,
-        routeProfit: r.routeProfit,
-        isDeficit: r.isDeficit
-      })) || [],
-      deficitRoutesCount: _engineOutput.deficitRoutesCount || 0
+      calculatedRoutes: _calculatedRoutes,
+      deficitRoutesCount: _engineOutput.deficitRoutesCount || 0,
+      weightedCycleKm: _weightedCycleKm,
+      minRouteFuel: _minRouteFuel,
+      maxRouteFuel: _maxRouteFuel,
     };
   }, [params, fares, activeScenario, activeScenarioId]);
 
@@ -511,7 +540,34 @@ export default function DashboardView({
       return;
     }
 
-    setParams(prev => ({ ...prev, [editField]: nVal, version: prev.version + 1 }));
+    const coupledKmDay =
+      editField === 'turns_day' && Number(prevVal) > 0 && nVal !== Number(prevVal)
+        ? Math.round(params.km_network_day * (nVal / Number(prevVal)))
+        : null;
+
+    if (coupledKmDay !== null) {
+      try {
+        const kmRes = await updateSystemParameter({
+          sessionId: params.session_id,
+          parameterId: params.id,
+          field: 'km_network_day',
+          newValue: coupledKmDay,
+          justification: `Acoplamiento automático de red por ajuste de vueltas/día (${prevVal} → ${nVal}): ${justification}`,
+        });
+        if (!kmRes.success) {
+          logError('dashboard:turnsCoupling', new Error(kmRes.error || 'Error acoplando km_network_day'));
+        }
+      } catch (err) {
+        logError('dashboard:turnsCoupling', err);
+      }
+    }
+
+    setParams(prev => ({
+      ...prev,
+      [editField]: nVal,
+      ...(coupledKmDay !== null ? { km_network_day: coupledKmDay } : {}),
+      version: prev.version + 1,
+    }));
 
     const confirmedLog: AuditLog = serverRes.auditEntry
       ? {
@@ -1333,6 +1389,11 @@ export default function DashboardView({
                       <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                         <div className={`h-full ${cost.color}`} style={{ width: `${cost.share}%` }}></div>
                       </div>
+                      {cost.color === 'bg-blue-600' && (
+                        <p className="text-[10px] text-slate-500 mt-1 font-mono">
+                          Equivalencia: {fmt(kmDay / fleet, 2)} km/ud/día ({fmt(turns, 1)} vtas &times; {fmt(weightedCycleKm, 2)} km + 0,5% conc.) &middot; Banda 32 rutas: Bs. {fmt(minRouteFuel, 0)} &ndash; Bs. {fmt(maxRouteFuel, 0)}/mes
+                        </p>
+                      )}
                     </div>
                   ))}
                 </div>
@@ -1649,6 +1710,11 @@ export default function DashboardView({
                 <div className="p-2.5 bg-slate-100 rounded-xl text-xs font-mono font-bold text-slate-900">
                   {editField}
                 </div>
+                {editField === 'turns_day' && (
+                  <p className="text-[11px] text-blue-700 bg-blue-50 border border-blue-200 rounded-xl p-2 mt-2 font-medium">
+                    Acoplamiento operativo activo: modificar las vueltas/día ajustará proporcionalmente los km/día de red y el costo mensual de combustible.
+                  </p>
+                )}
               </div>
 
               <div>
