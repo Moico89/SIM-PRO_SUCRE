@@ -19,11 +19,14 @@ function buildCsp(nonce: string): string {
 }
 
 export async function middleware(request: NextRequest) {
-  const nonce = Buffer.from(crypto.randomUUID()).toString('base64');
+  // Edge Runtime compatible (Web API btoa, sin Node Buffer)
+  const nonce = btoa(crypto.randomUUID());
   const csp = buildCsp(nonce);
 
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-nonce', nonce);
+  // Next.js 14 App Router lee Content-Security-Policy del request header para inyectar nonce en <script>
+  requestHeaders.set('Content-Security-Policy', csp);
 
   let response = NextResponse.next({
     request: {
@@ -32,40 +35,40 @@ export async function middleware(request: NextRequest) {
   });
   response.headers.set('Content-Security-Policy', csp);
 
-  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
-  const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
-
-  const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
-    cookies: {
-      get(name: string) {
-        return request.cookies.get(name)?.value;
-      },
-      set(name: string, value: string, options: CookieOptions) {
-        request.cookies.set({ name, value, ...options });
-        response = NextResponse.next({
-          request: {
-            headers: requestHeaders,
-          },
-        });
-        response.headers.set('Content-Security-Policy', csp);
-        response.cookies.set({ name, value, ...options });
-      },
-      remove(name: string, options: CookieOptions) {
-        request.cookies.set({ name, value: '', ...options });
-        response = NextResponse.next({
-          request: {
-            headers: requestHeaders,
-          },
-        });
-        response.headers.set('Content-Security-Policy', csp);
-        response.cookies.set({ name, value: '', ...options });
-      },
-    },
-  });
-
   const isAdminRoute = request.nextUrl.pathname.startsWith('/admin');
 
   try {
+    const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || 'https://placeholder.supabase.co';
+    const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'placeholder-anon-key';
+
+    const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
+      cookies: {
+        get(name: string) {
+          return request.cookies.get(name)?.value;
+        },
+        set(name: string, value: string, options: CookieOptions) {
+          request.cookies.set({ name, value, ...options });
+          response = NextResponse.next({
+            request: {
+              headers: requestHeaders,
+            },
+          });
+          response.headers.set('Content-Security-Policy', csp);
+          response.cookies.set({ name, value, ...options });
+        },
+        remove(name: string, options: CookieOptions) {
+          request.cookies.set({ name, value: '', ...options });
+          response = NextResponse.next({
+            request: {
+              headers: requestHeaders,
+            },
+          });
+          response.headers.set('Content-Security-Policy', csp);
+          response.cookies.set({ name, value: '', ...options });
+        },
+      },
+    });
+
     const {
       data: { user },
     } = await Promise.race([
@@ -94,7 +97,14 @@ export async function middleware(request: NextRequest) {
       }
     }
   } catch (err) {
-    console.error(JSON.stringify({ level: 'error', scope: 'middleware', message: err instanceof Error ? err.message : String(err), ts: new Date().toISOString() }));
+    console.error(
+      JSON.stringify({
+        level: 'error',
+        scope: 'middleware',
+        message: err instanceof Error ? err.message : String(err),
+        ts: new Date().toISOString(),
+      })
+    );
     if (isAdminRoute) {
       const redirectRes = NextResponse.redirect(new URL('/', request.url));
       redirectRes.headers.set('Content-Security-Policy', csp);

@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from 'next';
+import { headers } from 'next/headers';
 import './globals.css';
 import ServiceWorkerRegister from '@/components/ServiceWorkerRegister';
 
@@ -25,8 +26,11 @@ export default function RootLayout({
 }: {
   children: React.ReactNode;
 }) {
+  // Leer x-nonce fuerza renderizado dinámico por request para que Next.js 14 adjunte el nonce CSP a sus scripts
+  const nonce = headers().get('x-nonce') || undefined;
+
   return (
-    <html lang="es">
+    <html lang="es" data-csp-nonce={nonce ? 'active' : 'none'}>
       <body className="bg-slate-50 antialiased">
         <ServiceWorkerRegister />
         {children}
