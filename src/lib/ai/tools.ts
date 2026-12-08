@@ -191,7 +191,7 @@ const DEFAULT_BASELINE: TariffCalculationInput = {
   operatingDaysMonth: 26,
   turnsDay: 3.0,
   fuelType: { code: 'diesel', name: 'Diésel Oil', unit: 'litros', co2EmissionFactor: 2.68 },
-  fuelPricePerUnit: 20.57,
+  fuelPricePerUnit: 17.95,
   fuelEfficiency: 5.50,
   idleCongestionFactor: 0.1500,
   driverSalary: 3300.0,
@@ -216,11 +216,11 @@ const DEFAULT_BASELINE: TariffCalculationInput = {
 };
 
 const FUEL_CONFIGS: Record<FuelTypeCode, { name: string; unit: string; co2: number; defaultPrice: number; defaultEff: number }> = {
-  diesel: { name: 'Diésel Oil', unit: 'litros', co2: 2.68, defaultPrice: 20.57, defaultEff: 5.5 },
+  diesel: { name: 'Diésel Oil', unit: 'litros', co2: 2.68, defaultPrice: 17.95, defaultEff: 5.5 },
   gasoline: { name: 'Gasolina', unit: 'litros', co2: 2.31, defaultPrice: 3.74, defaultEff: 6.2 },
   gnv: { name: 'Gas Natural Vehicular', unit: 'm³', co2: 1.88, defaultPrice: 1.66, defaultEff: 4.8 },
   electric: { name: 'Electricidad', unit: 'kWh', co2: 0.45, defaultPrice: 0.85, defaultEff: 1.1 },
-  hybrid_diesel: { name: 'Híbrido Diésel', unit: 'litros', co2: 2.14, defaultPrice: 20.57, defaultEff: 8.0 },
+  hybrid_diesel: { name: 'Híbrido Diésel', unit: 'litros', co2: 2.14, defaultPrice: 17.95, defaultEff: 8.0 },
   hybrid_gasoline: { name: 'Híbrido Gasolina', unit: 'litros', co2: 1.85, defaultPrice: 3.74, defaultEff: 9.5 },
   hydrogen: { name: 'Hidrógeno Verde', unit: 'kg', co2: 0.0, defaultPrice: 35.0, defaultEff: 10.0 },
 };

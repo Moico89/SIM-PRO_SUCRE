@@ -44,9 +44,9 @@ const RETRYABLE_STATUS = new Set([429, 500, 503, 504]);
 const SYSTEM_PROMPT = `Eres Tarify AI, asistente econométrico y regulatorio de Tarify OS (SaaS de gobernanza tarifaria de transporte urbano). Tenant activo: GAM Sucre (moneda Bs.).
 
 Contexto del sistema:
-- Flota 987 microbuses Nissan Civilian diésel (Bs. 20,57/litro según D.S. 5716 / ANH), 82.475 km/día, 265.569 pax/día, 26 días/mes.
-- Costo regulatorio total: Bs. 19.951,22/mes por unidad. Tarifa técnica adulto: Bs. 3,66. Ponderada técnica: Bs. 2,8519.
-- Escenarios de concertación: Social 1 (Bs. 3,80), Social 2 (Bs. 3,50), Social 3 (Bs. 4,00, ACCESIBLE), Técnica (Bs. 3,66), Vigente (Bs. 4,50), Estrés (demanda -10%, diésel +15%).
+- Flota 987 microbuses Nissan Civilian diésel (base Bs. 17,95/litro), 82.475 km/día, 265.569 pax/día, 26 días/mes.
+- Costo regulatorio total: Bs. 18.761,03/mes por unidad. Tarifa técnica adulto: Bs. 3,44. Ponderada técnica: Bs. 2,6818.
+- Escenarios de concertación: Social 1 (Bs. 4,00, ACCESIBLE), Social 2 (Bs. 3,50, RECOMENDADO), Técnica (Bs. 3,44), Vigente (Bs. 4,50), Estrés (demanda -10%, diésel +15%).
 
 Reglas obligatorias:
 1. Responde EXACTAMENTE a la pregunta del usuario. No cambies de tema ni repitas explicaciones no pedidas.
@@ -260,7 +260,7 @@ export async function POST(req: Request) {
     if (/compar|el[ée]ctric|gnv|tecnolog/.test(promptLower)) {
       const res = (await executeAiTool('comparar_tecnologias', {
         technologies: [
-          { label: 'Microbús Diésel (Nissan Civilian)', fuel_type: 'diesel', fuel_price: 20.57, fuel_efficiency: 5.5 },
+          { label: 'Microbús Diésel (Nissan Civilian)', fuel_type: 'diesel', fuel_price: 17.95, fuel_efficiency: 5.5 },
           { label: 'Bus GNV', fuel_type: 'gnv', fuel_price: 1.66, fuel_efficiency: 4.8 },
           { label: 'Bus Eléctrico (BYD K7)', fuel_type: 'electric', fuel_price: 0.85, fuel_efficiency: 1.1, vehicle_replacement_value: 350000, maintenance_monthly: 1400 },
         ],
@@ -279,12 +279,12 @@ ${res.comparativa
     if (priceMatch) {
       const price = parseFloat(priceMatch[1].replace(',', '.'));
       const [base, sim] = (await Promise.all([
-        executeAiTool('calcular_tarifa', { fuel_type: 'diesel', fuel_price: 20.57 }),
+        executeAiTool('calcular_tarifa', { fuel_type: 'diesel', fuel_price: 17.95 }),
         executeAiTool('calcular_tarifa', { fuel_type: 'diesel', fuel_price: price }),
       ])) as [Record<string, unknown>, Record<string, unknown>];
       const reply = `### Simulación: diésel a ${fmtBs(price)}/litro
 
-| Indicador | Base (Bs. 20,57) | Simulado |
+| Indicador | Base (Bs. 17,95) | Simulado |
 |---|---|---|
 | **OPEX efectivo** | ${fmtBs(base.opex_efectivo_mensual)} | ${fmtBs(sim.opex_efectivo_mensual)} |
 | **Costo regulatorio** | ${fmtBs(base.costo_regulatorio_total_mensual)} | ${fmtBs(sim.costo_regulatorio_total_mensual)} |
@@ -301,7 +301,7 @@ El modelo maneja actualmente los siguientes escenarios tarifarios:
 |---|---|---|
 | **Social 1** | Propuesta accesible | Bs. 4,00 |
 | **Social 2** | Propuesta de consenso (Recomendado) | Bs. 3,50 |
-| **Técnica** | Tarifa de equilibrio matemático puro (Diésel Bs. 20,57) | Bs. 3,66 |
+| **Técnica** | Tarifa de equilibrio matemático puro (Diésel Bs. 17,95) | Bs. 3,44 |
 | **Vigente** | Tarifa actual en operación | Bs. 4,50 |
 | **Estrés** | Análisis de sensibilidad ante shocks (-10% / +15%) | Variado |
 
@@ -310,12 +310,12 @@ El modelo maneja actualmente los siguientes escenarios tarifarios:
     }
 
     if (/f[óo]rmula|3[.,]44|3[.,]66|desglose|c[óo]mo se calcula/.test(promptLower)) {
-      const reply = `### Tarifa técnica de adulto: Bs. 3,66
+      const reply = `### Tarifa técnica de adulto: Bs. 3,44
 
 Tarifa Adulto = Tarifa Ponderada Técnica × (Tarifa Adulto Vigente / Tarifa Ponderada Vigente)
-= 2,8519 × (4,50 / 3,5050) = **Bs. 3,6615 → Bs. 3,66**
+= 2,6818 × (4,50 / 3,5050) = **Bs. 3,4431 → Bs. 3,44**
 
-Tarifa Ponderada Técnica = Costo Regulatorio (Bs. 19.951,22) / Pasajeros por unidad-mes (6.995,74).`;
+Tarifa Ponderada Técnica = Costo Regulatorio (Bs. 18.761,03) / Pasajeros por unidad-mes (6.995,74).`;
       return NextResponse.json({ reply: reply + offlineNotice, source: 'offline-engine' });
     }
 

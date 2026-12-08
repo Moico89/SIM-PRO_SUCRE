@@ -19,7 +19,7 @@ export default function ScenarioManagerModal({
   onClose,
   scenarios,
   activeScenarioId,
-  baseFuelPrice = 20.57,
+  baseFuelPrice = 17.95,
   onSaveScenario,
   onDeleteScenario,
   onSelectScenario

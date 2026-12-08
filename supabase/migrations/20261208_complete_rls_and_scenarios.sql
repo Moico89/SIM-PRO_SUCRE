@@ -1,6 +1,6 @@
 -- ============================================================================
 -- MIGRACIÓN INTEGRAL: TABLA negotiation_scenarios, POLÍTICAS RLS DE ESCRITURA
--- PARA FLOTA/MANTENIMIENTO/AUDITORÍA Y SEED OFICIAL DIÉSEL Bs. 20,57 (D.S. 5716)
+-- PARA FLOTA/MANTENIMIENTO/AUDITORÍA Y SEED OFICIAL DIÉSEL Bs. 17,95/l
 -- ============================================================================
 
 -- 1. Crear tabla public.negotiation_scenarios (faltante en schema cache)
@@ -33,32 +33,32 @@ CREATE POLICY "Roles autorizados gestionan escenarios"
     USING (public.get_current_user_role() IN ('superadmin', 'admin_municipal', 'consultor_ecotraffic'))
     WITH CHECK (public.get_current_user_role() IN ('superadmin', 'admin_municipal', 'consultor_ecotraffic'));
 
--- Seed de escenarios oficiales calibrados a Diésel Bs. 20,57/l (solo si no existen)
+-- Seed de escenarios oficiales calibrados a Diésel Bs. 17,95/l (solo si no existen)
 INSERT INTO public.negotiation_scenarios (
     id, label, badge, adult_fare, social_fares, demand_factor, fuel_price_factor, color, is_custom, is_active, created_by
 ) VALUES
 (
-    'social1',
-    'Social 1 (Bs. 4,00)',
+    'social2',
+    'Social 2 (Bs. 3,50)',
     'RECOMENDADO',
-    4.00,
-    '{"adultos":4.00,"adultosMayores":3.00,"universitarios":2.00,"colegiales":1.00,"escolares":1.00,"discapacidad":0}'::jsonb,
+    3.50,
+    '{"adultos":3.50,"adultosMayores":2.50,"universitarios":2.00,"colegiales":1.50,"escolares":1.50,"discapacidad":0}'::jsonb,
     1.0, 1.0, 'text-emerald-700 font-extrabold', false, true, 'sistema@ecotraffic.com.bo'
 ),
 (
-    'social2',
-    'Social 2 (Bs. 3,50)',
-    'DÉFICIT',
-    3.50,
-    '{"adultos":3.50,"adultosMayores":2.50,"universitarios":2.00,"colegiales":1.50,"escolares":1.50,"discapacidad":0}'::jsonb,
-    1.0, 1.0, 'text-rose-700 font-extrabold', false, true, 'sistema@ecotraffic.com.bo'
+    'social1',
+    'Social 1 (Bs. 4,00)',
+    'ACCESIBLE',
+    4.00,
+    '{"adultos":4.00,"adultosMayores":3.00,"universitarios":2.00,"colegiales":1.00,"escolares":1.00,"discapacidad":0}'::jsonb,
+    1.0, 1.0, 'text-indigo-700 font-extrabold', false, true, 'sistema@ecotraffic.com.bo'
 ),
 (
     'technical',
-    'Técnica (Bs. 3,66)',
+    'Técnica (Bs. 3,44)',
     'EQUILIBRIO',
-    3.6615,
-    '{"adultos":3.6615,"adultosMayores":2.8479,"universitarios":2.0342,"colegiales":1.2205,"escolares":0.8137,"discapacidad":0}'::jsonb,
+    3.4431,
+    '{"adultos":3.4431,"adultosMayores":2.6780,"universitarios":1.9128,"colegiales":1.1477,"escolares":0.7651,"discapacidad":0}'::jsonb,
     1.0, 1.0, 'text-blue-700', false, true, 'sistema@ecotraffic.com.bo'
 ),
 (
@@ -138,7 +138,7 @@ INSERT INTO public.system_parameters (
     'a0000000-0000-0000-0000-000000000001',
     987.0, 82475.0, 265569.0,
     26, 3.0, 5.50, 0.1500,
-    20.57, 3300.0, 0.0833333333,
+    17.95, 3300.0, 0.0833333333,
     2840.17, 0.2513736712, 0.7486263288,
     720.42, 198360.0, 0.0,
     120, 0.1100, 0.0500, false, 1

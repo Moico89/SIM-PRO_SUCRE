@@ -73,7 +73,7 @@ export default function DashboardView({
   const [scenarios, setScenarios] = useState<ScenarioConfig[]>(
     initialScenarios && initialScenarios.length > 0 ? initialScenarios : defaultScenarios
   );
-  const [activeScenarioId, setActiveScenarioId] = useState<string>('social1');
+  const [activeScenarioId, setActiveScenarioId] = useState<string>('social2');
   const [isScenarioModalOpen, setIsScenarioModalOpen] = useState(false);
   const [isPriceReportOpen, setIsPriceReportOpen] = useState(false);
   const [customPriceReport, setCustomPriceReport] = useState<PriceChangeExecutiveReport | null>(null);
@@ -418,7 +418,7 @@ export default function DashboardView({
       oldPrice: 17.95,
       newPrice: params.fuel_price_bs_l,
       justification:
-        'Ajuste dispuesto por la Agencia Nacional de Hidrocarburos (ANH) bajo el mecanismo dinámico de paridad de importación del Decreto Supremo 5716 (vigente desde el 24 de noviembre de 2026).',
+        'Línea base regulatoria oficial (Diésel Bs. 17,95/l). Al modificar el precio del combustible se recalculará automáticamente el impacto comparativo.',
       userEmail,
       userRole: activeRole,
       userOrg,

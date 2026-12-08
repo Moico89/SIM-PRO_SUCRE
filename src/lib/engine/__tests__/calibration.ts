@@ -24,7 +24,7 @@ const sucreNissanBaseline: TariffCalculationInput = {
     unit: 'litros',
     co2EmissionFactor: 2.68,
   },
-  fuelPricePerUnit: 20.57,
+  fuelPricePerUnit: 17.95,
   fuelEfficiency: 5.50,
   idleCongestionFactor: 0.1500,
 
@@ -77,14 +77,14 @@ export function runCalibrationTest() {
 
   const regNum = Number(regRounded);
   const passed =
-    adultFareRounded === '3.66' &&
+    adultFareRounded === '3.44' &&
     maintRounded === '2840.17' &&
-    Math.abs(regNum - 19951.22) <= 0.05;
+    Math.abs(regNum - 18761.03) <= 0.05;
 
   if (passed) {
-    console.log('\n✅ CALIBRACIÓN EXITOSA: Los valores coinciden exactamente con el ajuste diésel Bs. 20,57 (D.S. 5716)!');
+    console.log('\n✅ CALIBRACIÓN EXITOSA: Los valores coinciden exactamente con la planilla oficial Sucre (Diésel Bs. 17,95)!');
   } else {
-    console.error(`\n❌ ERROR DE CALIBRACIÓN: Adulto: ${adultFareRounded} (esperado 3.66), Mantenimiento: ${maintRounded} (esperado 2840.17), Reg: ${regRounded} (esperado 19951.22)`);
+    console.error(`\n❌ ERROR DE CALIBRACIÓN: Adulto: ${adultFareRounded} (esperado 3.44), Mantenimiento: ${maintRounded} (esperado 2840.17), Reg: ${regRounded} (esperado 18761.03)`);
     process.exit(1);
   }
 }
