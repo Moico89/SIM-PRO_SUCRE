@@ -276,3 +276,10 @@
 ## 36. Acoplamiento Operativo de Vueltas/Día y Desglose de Combustible por Ruta
 - **Acoplamiento `turns_day` → `km_network_day` ([DashboardView.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/DashboardView.tsx))**: Al modificar *Vueltas por Día / Unidad*, la plataforma ajusta y persiste proporcionalmente `km_network_day` para recalcular combustible y mantenimiento variable en vivo, manteniendo intactos los módulos del motor (`src/lib/engine/modules/*`) y la calibración E6 (`3.6615 / 2.8519 / 19951.22 / 2840.17`).
 - **Trazabilidad en COV y 32 Rutas ([SheetRentabilidadRutas.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/excel-sheets/SheetRentabilidadRutas.tsx))**: Añadida la equivalencia operativa (`83,56 km/ud/día = 3,0 vtas × 27,72 km + 0,5% conc.`) en la tarjeta COV y la columna `Combust. / Mes` + banda mínima–máxima (`Bs. 5.222 – Bs. 12.137/mes`) en la tabla de las 32 rutas.
+
+## 37. Tabla `negotiation_scenarios` & RLS Completo de Operaciones Admin
+- **Migración SQL ([20261208_complete_rls_and_scenarios.sql](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/supabase/migrations/20261208_complete_rls_and_scenarios.sql))**:
+  - Creada la tabla `public.negotiation_scenarios` (con RLS y seed inicial calibrado a Diésel Bs. 20,57/l) que faltaba en el esquema de Supabase.
+  - Habilitadas políticas `FOR ALL TO authenticated` para `superadmin`, `admin_municipal` y `consultor_ecotraffic` en `transport_modes`, `vehicle_types`, `maintenance_templates` y `maintenance_items` (`/admin/flota` y `/admin/mantenimiento`).
+  - Reforzado `GRANT INSERT` + política `INSERT` en `audit_logs` y sembrada la sesión/parámetros base (`fuel_price_bs_l = 20.57`, `maintenance_monthly_bs = 2840.17`).
+- **CRUD de Escenarios ([scenarios.ts](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/actions/scenarios.ts), [DashboardView.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/DashboardView.tsx))**: Soportado borrado lógico (`is_active = false`) para escenarios oficiales y borrado físico para personalizados, eliminando reapariciones desde `localStorage`.

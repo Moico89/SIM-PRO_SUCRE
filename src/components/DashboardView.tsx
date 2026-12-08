@@ -110,18 +110,12 @@ export default function DashboardView({
 
   useEffect(() => {
     setIsMounted(true);
-    // P1-04: Nunca leer rol, email o bitácora desde localStorage para autorización.
-    // Solo preferencias no sensibles de UI (escenarios locales).
+    // Limpiar cachés legadas de escenarios/bitácora para que la fuente única sea el servidor/DB
     try {
-      const savedScenarios = localStorage.getItem('simpro_scenarios');
-      if (savedScenarios) {
-        const parsed = JSON.parse(savedScenarios);
-        if (Array.isArray(parsed) && parsed?.length > 0) {
-          setScenarios(parsed);
-        }
-      }
-    } catch {
-      // Ignorar preferencia local inválida
+      localStorage.removeItem('simpro_scenarios');
+      localStorage.removeItem('simpro_logs');
+    } catch (err) {
+      logError('dashboard:cacheCleanup', err);
     }
   }, []);
 
@@ -628,13 +622,7 @@ export default function DashboardView({
 
     setScenarios(prev => {
       const exists = prev.some(item => item.id === sc.id);
-      const updated = exists ? prev.map(item => item.id === sc.id ? sc : item) : [...prev, sc];
-      try {
-        localStorage.setItem('simpro_scenarios', JSON.stringify(updated));
-      } catch (err) {
-        logError('dashboard:cache', err);
-      }
-      return updated;
+      return exists ? prev.map(item => item.id === sc.id ? sc : item) : [...prev, sc];
     });
     setActiveScenarioId(sc.id);
     setStatusMessage({ text: `Escenario '${sc.label}' guardado y activado exitosamente en el simulador.`, type: 'success' });
@@ -648,17 +636,10 @@ export default function DashboardView({
       return;
     }
 
-    setScenarios(prev => {
-      const updated = prev.filter(item => item.id !== scId);
-      try {
-        localStorage.setItem('simpro_scenarios', JSON.stringify(updated));
-      } catch (err) {
-        logError('dashboard:cache', err);
-      }
-      return updated;
-    });
+    const nextScenarios = scenarios.filter(item => item.id !== scId);
+    setScenarios(nextScenarios);
     if (activeScenarioId === scId) {
-      setActiveScenarioId('social1');
+      setActiveScenarioId(nextScenarios[0]?.id || 'technical');
     }
     setStatusMessage({ text: 'Escenario eliminado del simulador.', type: 'success' });
   };
