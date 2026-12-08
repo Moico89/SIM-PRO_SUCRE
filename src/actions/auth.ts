@@ -21,6 +21,7 @@ import {
 } from '@/lib/storage/offline-auth';
 import type { Profile, UserRole } from '@/types/database';
 import { revalidatePath } from 'next/cache';
+import { headers } from 'next/headers';
 import { z } from 'zod';
 
 const SignInSchema = z.object({
@@ -65,6 +66,28 @@ async function withTimeout<T>(promise: PromiseLike<T>, ms = 2500): Promise<T> {
     Promise.resolve(promise),
     new Promise<never>((_, reject) => setTimeout(() => reject(new Error('AUTH_TIMEOUT')), ms)),
   ]);
+}
+
+function resolveEmailRedirectTo(): string | undefined {
+  const configuredSite = process.env.NEXT_PUBLIC_SITE_URL?.trim();
+  if (configuredSite) {
+    return `${configuredSite.replace(/\/+$/, '')}/auth/callback`;
+  }
+  try {
+    const h = headers();
+    const origin = h.get('origin');
+    if (origin && !origin.includes('localhost') && !origin.includes('127.0.0.1')) {
+      return `${origin.replace(/\/+$/, '')}/auth/callback`;
+    }
+    const forwardedHost = h.get('x-forwarded-host') || h.get('host');
+    const forwardedProto = h.get('x-forwarded-proto') || 'https';
+    if (forwardedHost && !forwardedHost.includes('localhost') && !forwardedHost.includes('127.0.0.1')) {
+      return `${forwardedProto}://${forwardedHost}/auth/callback`;
+    }
+  } catch (err) {
+    logError('auth:resolveEmailRedirectTo', err);
+  }
+  return undefined;
 }
 
 const SetupOfflineAdminSchema = z.object({
@@ -269,11 +292,13 @@ export async function registerUser(input: z.infer<typeof SignUpSchema>) {
 
   try {
     const supabase = createClient();
+    const emailRedirectTo = resolveEmailRedirectTo();
     const { data, error } = await withTimeout(
       supabase.auth.signUp({
         email: emailLower,
         password,
         options: {
+          ...(emailRedirectTo ? { emailRedirectTo } : {}),
           data: {
             full_name: fullName.trim(),
             organization: assignedOrg,
@@ -465,11 +490,13 @@ export async function createAdminUserBySuperAdmin(input: z.infer<typeof CreateAd
     }
 
     const supabase = createClient();
+    const emailRedirectTo = resolveEmailRedirectTo();
     const { data, error } = await withTimeout(
       supabase.auth.signUp({
         email: emailLower,
         password,
         options: {
+          ...(emailRedirectTo ? { emailRedirectTo } : {}),
           data: {
             full_name: fullName.trim(),
             organization: organization.trim(),
