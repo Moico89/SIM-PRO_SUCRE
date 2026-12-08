@@ -6,10 +6,15 @@
   .hero-glow {
     background-image: radial-gradient(circle at 75% 30%, rgba(6, 182, 212, 0.22) 0%, rgba(2, 132, 199, 0.12) 40%, transparent 70%);
   }
+  .gams-hero-glow {
+    background-image:
+      radial-gradient(circle at 78% 24%, rgba(224, 68, 56, 0.22) 0%, rgba(211, 47, 47, 0.08) 38%, transparent 66%),
+      radial-gradient(circle at 18% 72%, rgba(229, 169, 24, 0.16) 0%, rgba(217, 119, 6, 0.05) 36%, transparent 64%);
+  }
   .isometric-grid {
-    background-image: 
-      linear-gradient(to right, rgba(56, 189, 248, 0.09) 1px, transparent 1px),
-      linear-gradient(to bottom, rgba(56, 189, 248, 0.09) 1px, transparent 1px);
+    background-image:
+      linear-gradient(to right, rgba(184, 188, 192, 0.09) 1px, transparent 1px),
+      linear-gradient(to bottom, rgba(184, 188, 192, 0.09) 1px, transparent 1px);
     background-size: 28px 28px;
   }
   .no-scrollbar::-webkit-scrollbar {
@@ -26,10 +31,47 @@ html {
 }
 
 @keyframes pulseGlow {
-  0%, 100% { opacity: 0.8; transform: scale(1); }
-  50% { opacity: 1; transform: scale(1.05); }
+  0%, 100% {
+    opacity: 0.85;
+    transform: scale(1);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.06);
+  }
+}
+
+@keyframes busCorridorFlow {
+  0% {
+    transform: translateX(-28px);
+    opacity: 0.4;
+  }
+  15% {
+    opacity: 1;
+  }
+  85% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(260px);
+    opacity: 0.4;
+  }
 }
 
 .animate-pulse-glow {
   animation: pulseGlow 3s ease-in-out infinite;
+}
+
+.animate-bus-flow-1 {
+  animation: busCorridorFlow 7.5s linear infinite;
+}
+
+.animate-bus-flow-2 {
+  animation: busCorridorFlow 9.2s linear infinite;
+  animation-delay: -3.4s;
+}
+
+.animate-bus-flow-3 {
+  animation: busCorridorFlow 11s linear infinite;
+  animation-delay: -6.8s;
 }
