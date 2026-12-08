@@ -87,7 +87,8 @@ export default function AiAssistantWidget() {
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
-    } catch {
+    } catch (err) {
+      console.error('AiAssistantWidget:sendMessage', err);
       setMessages((prev) => [
         ...prev,
         {

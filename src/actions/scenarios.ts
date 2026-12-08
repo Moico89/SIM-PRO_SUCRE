@@ -3,6 +3,13 @@
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/guard';
 import { logError } from '@/lib/logger';
+import {
+  isOfflineMode,
+  getOfflineScenarios,
+  saveOfflineScenario,
+  deleteOfflineScenario,
+  appendOfflineAuditLog,
+} from '@/lib/storage/offline-store';
 import type { ScenarioConfig } from '@/types/scenario';
 import fs from 'fs';
 import path from 'path';
@@ -58,6 +65,10 @@ function writeServerFileScenarios(scenarios: ScenarioConfig[]) {
 }
 
 export async function getSharedScenarios(): Promise<ScenarioConfig[]> {
+  if (isOfflineMode()) {
+    return getOfflineScenarios();
+  }
+
   const customFromFile = readServerFileScenarios();
   const inactiveOfficialIds = new Set<string>();
   const customFromDb: ScenarioConfig[] = [];
@@ -125,6 +136,31 @@ export async function saveSharedScenario(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const auth = await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+    if (isOfflineMode()) {
+      const isOfficial = OFFICIAL_SCENARIOS.some((o) => o.id === scenario.id);
+      saveOfflineScenario({ ...scenario, isCustom: !isOfficial });
+      appendOfflineAuditLog({
+        session_id: 'a0000000-0000-0000-0000-000000000001',
+        user_id: auth.userId,
+        user_email: auth.email,
+        user_role: auth.role,
+        user_organization: auth.organization,
+        action: 'EDICION_ESCENARIO',
+        entity_name: 'negotiation_scenarios',
+        entity_id: scenario.id,
+        field_name: 'label',
+        old_value: {},
+        new_value: { label: scenario.label, adultFare: scenario.adultFare },
+        justification: `Escenario guardado localmente por ${auth.email}`,
+      });
+      try {
+        revalidatePath('/');
+      } catch (revalErr) {
+        logError('scenarios:saveSharedScenario:offlineRevalidate', revalErr);
+      }
+      return { success: true };
+    }
+
     const existing = readServerFileScenarios();
     const idx = existing.findIndex((s) => s.id === scenario.id);
     const isOfficial = OFFICIAL_SCENARIOS.some((o) => o.id === scenario.id);
@@ -184,6 +220,30 @@ export async function deleteSharedScenario(
 ): Promise<{ success: boolean; error?: string }> {
   try {
     const auth = await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+    if (isOfflineMode()) {
+      deleteOfflineScenario(scenarioId);
+      appendOfflineAuditLog({
+        session_id: 'a0000000-0000-0000-0000-000000000001',
+        user_id: auth.userId,
+        user_email: auth.email,
+        user_role: auth.role,
+        user_organization: auth.organization,
+        action: 'DELETE',
+        entity_name: 'negotiation_scenarios',
+        entity_id: scenarioId,
+        field_name: 'id',
+        old_value: { id: scenarioId },
+        new_value: { deleted: true },
+        justification: `Escenario eliminado localmente por ${auth.email}`,
+      });
+      try {
+        revalidatePath('/');
+      } catch (revalErr) {
+        logError('scenarios:deleteSharedScenario:offlineRevalidate', revalErr);
+      }
+      return { success: true };
+    }
+
     const existing = readServerFileScenarios();
     const filtered = existing.filter((s) => s.id !== scenarioId);
     writeServerFileScenarios(filtered);

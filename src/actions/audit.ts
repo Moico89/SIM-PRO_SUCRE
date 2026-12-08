@@ -3,6 +3,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/guard';
 import { logError } from '@/lib/logger';
+import { isOfflineMode, getOfflineAuditLogs } from '@/lib/storage/offline-store';
 import type { AuditLog } from '@/types/database';
 
 export async function getSessionAuditLogs(
@@ -11,6 +12,9 @@ export async function getSessionAuditLogs(
 ): Promise<{ success: boolean; data?: AuditLog[]; error?: string }> {
   try {
     await requireRole(['superadmin']);
+    if (isOfflineMode()) {
+      return { success: true, data: getOfflineAuditLogs(limit) };
+    }
     const supabase = createClient();
 
     const { data, error } = await supabase

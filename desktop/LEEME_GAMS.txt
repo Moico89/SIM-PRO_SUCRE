@@ -1,0 +1,34 @@
+===========================================================================
+Tarify OS v3.3 — Edición Autónoma GAMS Sucre (100% Offline)
+===========================================================================
+
+1. EJECUCIÓN
+   - Si instaló con Tarify-OS-GAMS-Setup.exe: use el acceso directo en su
+     Escritorio ("Tarify OS - GAM Sucre").
+   - Si usa la versión portable ZIP: descomprima esta carpeta y haga doble
+     clic en TarifyOS-GAMS.exe.
+
+2. PRIMER ARRANQUE (SEGURIDAD SIN CONTRASEÑAS PRECARGADAS)
+   - En su primer acceso haga clic en "Iniciar Sesión" en la barra superior.
+   - El sistema detectará que es el primer arranque y le pedirá crear la
+     cuenta SuperAdmin local del equipo GAMS.
+   - A partir de ese momento podrá administrar roles, editar parámetros COV,
+     gestionar flota y guardar/eliminar escenarios localmente.
+
+3. ALMACENAMIENTO Y RESPALDO DE DATOS
+   - Todos los datos se guardan en su computadora dentro de:
+       %APPDATA%\TarifyOS-GAMS\data\
+   - Archivos generados:
+       * parameters.json        (Parámetros COV y tarifa semilla Bs. 17,95/l)
+       * fares.json             (Categorías tarifarias oficiales)
+       * scenarios.json         (Escenarios de concertación y personalizados)
+       * audit_logs.jsonl       (Bitácora encadenada con hash SHA-256)
+       * users.json             (Usuarios locales cifrados con scrypt + salt)
+       * fleet_maintenance.json (Flota y planilla de mantenimiento 52 ítems)
+   - Para respaldar o migrar de computadora, copie simplemente la carpeta
+     %APPDATA%\TarifyOS-GAMS\data\.
+
+4. SOPORTE TÉCNICO
+   - Registros locales de diagnóstico: %APPDATA%\TarifyOS-GAMS\logs\server.log
+   - Funciona al 100% sin conexión a internet ni instalación de Node.js.
+===========================================================================

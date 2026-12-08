@@ -1,12 +1,40 @@
 'use server';
 
+import crypto from 'crypto';
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/guard';
 import { logError } from '@/lib/logger';
+import {
+  isOfflineMode,
+  getOfflineFleetStore,
+  saveOfflineFleetStore,
+  updateOfflineParameter,
+} from '@/lib/storage/offline-store';
 import { revalidatePath } from 'next/cache';
 import type { MaintenanceTemplate, MaintenanceItem } from '@/types/database';
 
 export async function getTemplatesByOrg(orgId: string) {
+  if (isOfflineMode()) {
+    const store = getOfflineFleetStore();
+    return store.maintenanceTemplates
+      .filter(
+        (t) => t.organization_id === orgId || orgId === '0140e25f-10f6-4099-a778-b42d9d191c06'
+      )
+      .map((t) => {
+        const veh = store.vehicleTypes.find((v) => v.id === t.vehicle_type_id);
+        return {
+          ...t,
+          vehicle_types: veh
+            ? {
+                brand: veh.brand,
+                model: veh.model,
+                capacity_seated: veh.capacity_seated,
+                capacity_standing: veh.capacity_standing,
+              }
+            : null,
+        };
+      });
+  }
   try {
     const supabase = createClient();
     const { data, error } = await Promise.race([
@@ -37,6 +65,12 @@ export async function getTemplatesByOrg(orgId: string) {
 }
 
 export async function getItemsByTemplate(templateId: string) {
+  if (isOfflineMode()) {
+    const store = getOfflineFleetStore();
+    return store.maintenanceItems
+      .filter((i) => i.template_id === templateId)
+      .sort((a, b) => a.category.localeCompare(b.category) || a.sort_order - b.sort_order);
+  }
   try {
     const supabase = createClient();
     const { data, error } = await Promise.race([
@@ -67,6 +101,21 @@ export async function createTemplate(
   templateData: Omit<MaintenanceTemplate, 'id' | 'created_at' | 'updated_at'>
 ) {
   await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+  if (isOfflineMode()) {
+    const store = getOfflineFleetStore();
+    const now = new Date().toISOString();
+    const created: MaintenanceTemplate = {
+      ...templateData,
+      id: `tpl-${crypto.randomUUID()}`,
+      created_at: now,
+      updated_at: now,
+    };
+    store.maintenanceTemplates.push(created);
+    saveOfflineFleetStore(store);
+    revalidatePath('/admin/mantenimiento');
+    revalidatePath('/');
+    return created;
+  }
   const supabase = createClient();
   const { data, error } = await supabase
     .from('maintenance_templates')
@@ -88,6 +137,21 @@ export async function saveMaintenanceItems(
   items: Omit<MaintenanceItem, 'id' | 'created_at'>[]
 ) {
   await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+  if (isOfflineMode()) {
+    const store = getOfflineFleetStore();
+    const now = new Date().toISOString();
+    const remaining = store.maintenanceItems.filter((i) => i.template_id !== templateId);
+    const created: MaintenanceItem[] = items.map((item, index) => ({
+      ...item,
+      id: `mitem-${crypto.randomUUID()}`,
+      template_id: templateId,
+      sort_order: index,
+      created_at: now,
+    }));
+    store.maintenanceItems = [...remaining, ...created];
+    saveOfflineFleetStore(store);
+    return true;
+  }
   const supabase = createClient();
 
   const { error: delError } = await supabase
@@ -127,6 +191,23 @@ export async function updateTemplateTotals(
   }
 ) {
   await requireRole(['superadmin', 'admin_municipal', 'consultor_ecotraffic']);
+  if (isOfflineMode()) {
+    const store = getOfflineFleetStore();
+    const idx = store.maintenanceTemplates.findIndex((t) => t.id === templateId);
+    if (idx < 0) throw new Error('Plantilla de mantenimiento no encontrada en almacén local.');
+    store.maintenanceTemplates[idx] = {
+      ...store.maintenanceTemplates[idx],
+      ...totals,
+      updated_at: new Date().toISOString(),
+    };
+    saveOfflineFleetStore(store);
+    updateOfflineParameter('maintenance_monthly_bs', totals.total_monthly_cost);
+    updateOfflineParameter('maintenance_var_share', totals.variable_share);
+    updateOfflineParameter('maintenance_fixed_share', totals.fixed_share);
+    revalidatePath('/admin/mantenimiento');
+    revalidatePath('/');
+    return true;
+  }
   const supabase = createClient();
 
   const { error } = await supabase

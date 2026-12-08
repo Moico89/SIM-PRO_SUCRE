@@ -12,7 +12,7 @@ const securityHeaders = [
     key: 'Referrer-Policy',
     value: 'strict-origin-when-cross-origin',
   },
-  ...(process.env.NODE_ENV === 'production'
+  ...(process.env.NODE_ENV === 'production' && process.env.TARIFY_OFFLINE_MODE !== 'true'
     ? [
         {
           key: 'Strict-Transport-Security',
@@ -23,6 +23,7 @@ const securityHeaders = [
 ];
 
 const nextConfig = {
+  output: 'standalone',
   async headers() {
     return [
       {

@@ -3,6 +3,22 @@
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/guard';
 import { logError } from '@/lib/logger';
+import {
+  isOfflineMode,
+  offlineNeedsInitialSetup,
+  setupInitialOfflineSuperAdmin,
+  verifyOfflineCredentials,
+  getOfflineProfileById,
+  getAllOfflineUsers,
+  createOfflineUser,
+  updateOfflineUser,
+  deleteOfflineUser,
+} from '@/lib/storage/offline-store';
+import {
+  setOfflineSessionCookie,
+  clearOfflineSessionCookie,
+  getOfflineSessionFromCookies,
+} from '@/lib/storage/offline-auth';
 import type { Profile, UserRole } from '@/types/database';
 import { revalidatePath } from 'next/cache';
 import { z } from 'zod';
@@ -51,6 +67,60 @@ async function withTimeout<T>(promise: PromiseLike<T>, ms = 2500): Promise<T> {
   ]);
 }
 
+const SetupOfflineAdminSchema = z.object({
+  email: z.string().email('Correo electrónico inválido'),
+  password: z.string().min(6, 'La contraseña debe tener al menos 6 caracteres'),
+  fullName: z.string().min(3, 'Nombre completo requerido'),
+  organization: z.string().min(2).optional(),
+});
+
+export async function getAuthEnvironmentInfo(): Promise<{
+  offlineMode: boolean;
+  needsInitialSetup: boolean;
+}> {
+  const offline = isOfflineMode();
+  return {
+    offlineMode: offline,
+    needsInitialSetup: offline ? offlineNeedsInitialSetup() : false,
+  };
+}
+
+export async function setupInitialOfflineAdmin(
+  input: z.infer<typeof SetupOfflineAdminSchema>
+) {
+  if (!isOfflineMode()) {
+    return { success: false, error: 'Disponible únicamente en la aplicación local GAMS.' };
+  }
+  const validation = SetupOfflineAdminSchema.safeParse(input);
+  if (!validation.success) {
+    return { success: false, error: validation.error.errors[0].message };
+  }
+
+  try {
+    const profile = setupInitialOfflineSuperAdmin(validation.data);
+    setOfflineSessionCookie(profile);
+    try {
+      revalidatePath('/');
+    } catch (revalErr) {
+      logError('auth:setupInitialOfflineAdmin:revalidate', revalErr);
+    }
+    return {
+      success: true,
+      user: { id: profile.id, email: profile.email },
+      role: profile.role,
+      organization: profile.organization,
+      tenant_id: profile.tenant_id || 'tenant-gams-sucre',
+      fullName: profile.full_name || validation.data.fullName.trim(),
+    };
+  } catch (err) {
+    logError('auth:setupInitialOfflineAdmin', err);
+    return {
+      success: false,
+      error: err instanceof Error ? err.message : 'No se pudo inicializar el administrador local.',
+    };
+  }
+}
+
 export async function loginUser(input: z.infer<typeof SignInSchema>) {
   const validation = SignInSchema.safeParse(input);
   if (!validation.success) {
@@ -59,6 +129,32 @@ export async function loginUser(input: z.infer<typeof SignInSchema>) {
 
   const { email, password } = validation.data;
   const emailLower = email.toLowerCase().trim();
+
+  if (isOfflineMode()) {
+    try {
+      const profile = verifyOfflineCredentials(emailLower, password);
+      if (!profile) {
+        return { success: false, error: 'Credenciales inválidas, usuario desactivado o no registrado.' };
+      }
+      setOfflineSessionCookie(profile);
+      try {
+        revalidatePath('/');
+      } catch (revalErr) {
+        logError('auth:loginUser:offlineRevalidate', revalErr);
+      }
+      return {
+        success: true,
+        user: { id: profile.id, email: profile.email },
+        role: profile.role,
+        organization: profile.organization,
+        tenant_id: profile.tenant_id || 'tenant-gams-sucre',
+        fullName: profile.full_name || profile.email.split('@')[0],
+      };
+    } catch (err) {
+      logError('auth:loginUser:offline', err, { email: emailLower });
+      return { success: false, error: 'Error al autenticar en almacenamiento local.' };
+    }
+  }
 
   try {
     const supabase = createClient();
@@ -136,6 +232,41 @@ export async function registerUser(input: z.infer<typeof SignUpSchema>) {
   const assignedOrg = organization.trim();
   const assignedTenant = tenantId || 'tenant-gams-sucre';
 
+  if (isOfflineMode()) {
+    try {
+      if (offlineNeedsInitialSetup()) {
+        return {
+          success: false,
+          error: 'Primero debe crear la cuenta SuperAdmin inicial del equipo GAMS.',
+        };
+      }
+      const profile = createOfflineUser({
+        email: emailLower,
+        password,
+        fullName: fullName.trim(),
+        organization: assignedOrg,
+        tenantId: assignedTenant,
+        role: assignedRole,
+      });
+      try {
+        revalidatePath('/');
+      } catch (revalErr) {
+        logError('auth:registerUser:offlineRevalidate', revalErr);
+      }
+      return {
+        success: true,
+        message: `Usuario ${fullName.trim()} (${assignedRole}) registrado localmente. Ya puede iniciar sesión.`,
+        user: { id: profile.id, email: profile.email },
+      };
+    } catch (err) {
+      logError('auth:registerUser:offline', err, { email: emailLower });
+      return {
+        success: false,
+        error: err instanceof Error ? err.message : 'No se pudo registrar el usuario local.',
+      };
+    }
+  }
+
   try {
     const supabase = createClient();
     const { data, error } = await withTimeout(
@@ -195,6 +326,15 @@ export async function registerUser(input: z.infer<typeof SignUpSchema>) {
 }
 
 export async function logoutUser() {
+  if (isOfflineMode()) {
+    try {
+      clearOfflineSessionCookie();
+      revalidatePath('/');
+    } catch (err) {
+      logError('auth:logoutUser:offline', err);
+    }
+    return { success: true };
+  }
   try {
     const supabase = createClient();
     await withTimeout(supabase.auth.signOut(), 2000);
@@ -214,6 +354,22 @@ export async function getCurrentUserProfile(): Promise<{
   profile?: Profile;
   error?: string;
 }> {
+  if (isOfflineMode()) {
+    try {
+      const session = getOfflineSessionFromCookies();
+      if (!session) {
+        return { success: false, error: 'No autenticado' };
+      }
+      const profile = getOfflineProfileById(session.userId);
+      if (!profile || profile.is_active === false) {
+        return { success: false, error: 'No autenticado' };
+      }
+      return { success: true, profile };
+    } catch (err) {
+      logError('auth:getCurrentUserProfile:offline', err);
+      return { success: false, error: 'Almacén local no disponible' };
+    }
+  }
   try {
     const supabase = createClient();
     const { data, error } = await withTimeout(supabase.auth.getUser(), 1500);
@@ -261,6 +417,9 @@ export async function getAllUsers(): Promise<{
 }> {
   try {
     await requireRole(['superadmin']);
+    if (isOfflineMode()) {
+      return { success: true, users: getAllOfflineUsers() };
+    }
     const supabase = createClient();
     const { data, error } = await withTimeout(
       supabase.from('profiles').select('*').order('created_at', { ascending: false }),
@@ -289,6 +448,21 @@ export async function createAdminUserBySuperAdmin(input: z.infer<typeof CreateAd
     await requireRole(['superadmin']);
     const { email, password, fullName, organization, role, tenantId } = validation.data;
     const emailLower = email.toLowerCase().trim();
+
+    if (isOfflineMode()) {
+      createOfflineUser({
+        email: emailLower,
+        password,
+        fullName: fullName.trim(),
+        organization: organization.trim(),
+        tenantId: tenantId || 'tenant-gams-sucre',
+        role,
+      });
+      return {
+        success: true,
+        message: `Usuario ${role.toUpperCase()} '${fullName.trim()}' (${emailLower}) creado localmente y autorizado.`,
+      };
+    }
 
     const supabase = createClient();
     const { data, error } = await withTimeout(
@@ -343,6 +517,13 @@ export async function createAdminUserBySuperAdmin(input: z.infer<typeof CreateAd
 export async function toggleUserActiveStatus(userId: string, isActive: boolean) {
   try {
     await requireRole(['superadmin']);
+    if (isOfflineMode()) {
+      updateOfflineUser({ userId, isActive });
+      return {
+        success: true,
+        message: `Estado de usuario actualizado a: ${isActive ? 'Activo' : 'Inactivo'}`,
+      };
+    }
     const supabase = createClient();
     const { error } = await withTimeout(
       supabase
@@ -370,6 +551,13 @@ export async function toggleUserActiveStatus(userId: string, isActive: boolean) 
 export async function updateUserRoleBySuperAdmin(userId: string, newRole: UserRole) {
   try {
     await requireRole(['superadmin']);
+    if (isOfflineMode()) {
+      updateOfflineUser({ userId, role: newRole });
+      return {
+        success: true,
+        message: `Rol actualizado a ${newRole}`,
+      };
+    }
     const supabase = createClient();
     const { error } = await withTimeout(
       supabase
@@ -405,6 +593,21 @@ export async function updateUserBySuperAdmin(input: {
 }) {
   try {
     await requireRole(['superadmin']);
+    if (isOfflineMode()) {
+      updateOfflineUser({
+        userId: input.userId,
+        email: input.email,
+        fullName: input.fullName,
+        organization: input.organization,
+        role: input.role,
+        tenantId: input.tenantId,
+        password: input.password && input.password.length >= 6 ? input.password : undefined,
+      });
+      return {
+        success: true,
+        message: `Usuario '${input.fullName}' (${input.role}) actualizado localmente.`,
+      };
+    }
     const supabase = createClient();
     const { error } = await withTimeout(
       supabase
@@ -439,6 +642,13 @@ export async function updateUserBySuperAdmin(input: {
 export async function deleteUserBySuperAdmin(userId: string) {
   try {
     await requireRole(['superadmin']);
+    if (isOfflineMode()) {
+      deleteOfflineUser(userId);
+      return {
+        success: true,
+        message: 'Usuario eliminado del directorio local.',
+      };
+    }
     const supabase = createClient();
     const { error } = await withTimeout(
       supabase.from('profiles').delete().eq('id', userId),

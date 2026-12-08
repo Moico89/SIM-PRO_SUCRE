@@ -1,8 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { loginUser, registerUser } from '@/actions/auth';
-import type { UserRole, Profile } from '@/types/database';
+import {
+  loginUser,
+  registerUser,
+  getAuthEnvironmentInfo,
+  setupInitialOfflineAdmin,
+} from '@/actions/auth';
+import type { UserRole } from '@/types/database';
 import { OFFICIAL_TENANTS } from '@/lib/tenants';
 
 interface AuthModalProps {
@@ -32,11 +37,33 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
   const [errorMsg, setErrorMsg] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
+  // Modo Local GAMS & Primer Arranque
+  const [envInfo, setEnvInfo] = useState<{ offlineMode: boolean; needsInitialSetup: boolean }>({
+    offlineMode: false,
+    needsInitialSetup: false,
+  });
+  const [setupFullName, setSetupFullName] = useState('');
+  const [setupEmail, setSetupEmail] = useState('');
+  const [setupOrganization, setSetupOrganization] = useState('GAM Sucre / Ecotraffic');
+  const [setupPassword, setSetupPassword] = useState('');
+  const [setupConfirmPassword, setSetupConfirmPassword] = useState('');
+
   useEffect(() => {
     if (isOpen) {
       setTab(initialTab);
       setErrorMsg(null);
       setSuccessMsg(null);
+      let active = true;
+      getAuthEnvironmentInfo()
+        .then((info) => {
+          if (active) setEnvInfo(info);
+        })
+        .catch((err) => {
+          console.error('AuthModal:getAuthEnvironmentInfo', err);
+        });
+      return () => {
+        active = false;
+      };
     }
   }, [isOpen, initialTab]);
 
@@ -115,6 +142,49 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
     }
   };
 
+  const handleSetupInitialAdmin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!setupFullName.trim() || !setupEmail.trim() || !setupPassword) {
+      setErrorMsg('Complete todos los campos obligatorios.');
+      return;
+    }
+    if (setupPassword.length < 6) {
+      setErrorMsg('La contraseña debe tener al menos 6 caracteres.');
+      return;
+    }
+    if (setupPassword !== setupConfirmPassword) {
+      setErrorMsg('Las contraseñas no coinciden.');
+      return;
+    }
+
+    setLoading(true);
+    setErrorMsg(null);
+    setSuccessMsg(null);
+
+    const emailClean = setupEmail.toLowerCase().trim();
+    try {
+      const res = await setupInitialOfflineAdmin({
+        email: emailClean,
+        password: setupPassword,
+        fullName: setupFullName.trim(),
+        organization: setupOrganization.trim() || 'GAM Sucre / Ecotraffic',
+      });
+      setLoading(false);
+      if (!res.success) {
+        setErrorMsg(res.error || 'No se pudo inicializar el SuperAdmin local.');
+        return;
+      }
+      const finalRole = (res.role || 'superadmin') as UserRole;
+      const finalOrg = (res.organization || 'GAM Sucre / Ecotraffic') as string;
+      const finalTenant = (res.tenant_id || 'tenant-gams-sucre') as string;
+      onAuthSuccess(emailClean, finalRole, finalOrg, finalTenant);
+      onClose();
+    } catch (err: unknown) {
+      setLoading(false);
+      setErrorMsg(err instanceof Error ? err.message : 'Error al inicializar cuenta.');
+    }
+  };
+
   return (
     <div className="fixed inset-0 bg-slate-950/80 backdrop-blur-md flex items-center justify-center p-4 z-50 animate-in fade-in duration-200 font-sans">
       <div className="bg-white rounded-3xl max-w-md w-full shadow-2xl overflow-hidden border border-slate-200">
@@ -133,7 +203,7 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
               <div className="flex items-center gap-2">
                 <h2 className="text-base font-black tracking-tight">Tarify OS</h2>
                 <span className="text-[10px] bg-cyan-500/20 text-cyan-300 border border-cyan-400/30 px-1.5 py-0.5 rounded font-mono font-bold">
-                  SaaS Auth
+                  {envInfo.offlineMode ? 'Local GAMS' : 'SaaS Auth'}
                 </span>
               </div>
               <p className="text-xs text-slate-300">Gobernanza Tarifaria & Control RBAC</p>
@@ -147,31 +217,33 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
           </button>
         </div>
 
-        {/* Tab Switcher */}
-        <div className="flex border-b border-slate-200 bg-slate-50/90 p-1.5">
-          <button
-            type="button"
-            onClick={() => { setTab('login'); setErrorMsg(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-              tab === 'login' 
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200' 
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            Iniciar Sesión
-          </button>
-          <button
-            type="button"
-            onClick={() => { setTab('register'); setErrorMsg(null); setSuccessMsg(null); }}
-            className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
-              tab === 'register' 
-                ? 'bg-white text-slate-900 shadow-xs border border-slate-200' 
-                : 'text-slate-500 hover:text-slate-900'
-            }`}
-          >
-            Solicitar Demo / Registro
-          </button>
-        </div>
+        {/* Tab Switcher (oculto en configuración inicial local) */}
+        {!(envInfo.offlineMode && envInfo.needsInitialSetup) && (
+          <div className="flex border-b border-slate-200 bg-slate-50/90 p-1.5">
+            <button
+              type="button"
+              onClick={() => { setTab('login'); setErrorMsg(null); setSuccessMsg(null); }}
+              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                tab === 'login'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Iniciar Sesión
+            </button>
+            <button
+              type="button"
+              onClick={() => { setTab('register'); setErrorMsg(null); setSuccessMsg(null); }}
+              className={`flex-1 py-2 text-xs font-bold rounded-xl transition-all cursor-pointer ${
+                tab === 'register'
+                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
+                  : 'text-slate-500 hover:text-slate-900'
+              }`}
+            >
+              Solicitar Demo / Registro
+            </button>
+          </div>
+        )}
 
         {/* Content Body */}
         <div className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
@@ -197,8 +269,94 @@ export default function AuthModal({ isOpen, initialTab = 'login', onClose, onAut
             </div>
           )}
 
-          {/* TAB: INICIAR SESIÓN */}
-          {tab === 'login' ? (
+          {/* PRIMER ARRANQUE LOCAL GAMS: CONFIGURAR SUPERADMIN */}
+          {envInfo.offlineMode && envInfo.needsInitialSetup ? (
+            <form onSubmit={handleSetupInitialAdmin} className="space-y-3 pt-1">
+              <div className="p-3 bg-indigo-50 border border-indigo-200 rounded-xl text-[11px] text-indigo-950 leading-relaxed">
+                <strong>Configuración Inicial (Primer Arranque GAMS):</strong> Defina las credenciales del{' '}
+                <strong>SuperAdmin local</strong>. Esta cuenta se guardará cifrada con <code className="font-mono">scrypt</code> en su equipo (<code className="font-mono">%APPDATA%\TarifyOS-GAMS</code>).
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Nombre Completo del Responsable:
+                </label>
+                <input
+                  type="text"
+                  value={setupFullName}
+                  onChange={e => setSetupFullName(e.target.value)}
+                  placeholder="Ing. Responsable GAMS Sucre"
+                  required
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Correo Institucional / Identificador:
+                </label>
+                <input
+                  type="email"
+                  value={setupEmail}
+                  onChange={e => setSetupEmail(e.target.value)}
+                  placeholder="admin@sucre.gob.bo"
+                  required
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div>
+                <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                  Entidad / Organización:
+                </label>
+                <input
+                  type="text"
+                  value={setupOrganization}
+                  onChange={e => setSetupOrganization(e.target.value)}
+                  placeholder="GAM Sucre / Ecotraffic"
+                  required
+                  className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Contraseña:
+                  </label>
+                  <input
+                    type="password"
+                    value={setupPassword}
+                    onChange={e => setSetupPassword(e.target.value)}
+                    placeholder="Mínimo 6 caracteres"
+                    required
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-bold text-slate-700 uppercase mb-1">
+                    Confirmar:
+                  </label>
+                  <input
+                    type="password"
+                    value={setupConfirmPassword}
+                    onChange={e => setSetupConfirmPassword(e.target.value)}
+                    placeholder="Repetir contraseña"
+                    required
+                    className="w-full p-2.5 border border-slate-300 rounded-xl text-xs font-medium focus:ring-2 focus:ring-indigo-500 outline-none"
+                  />
+                </div>
+              </div>
+
+              <button
+                type="submit"
+                disabled={loading}
+                className="w-full py-2.5 bg-gradient-to-r from-indigo-700 to-blue-600 hover:from-indigo-800 hover:to-blue-700 text-white text-xs font-black rounded-xl shadow-md hover:shadow-lg disabled:opacity-50 transition-all cursor-pointer"
+              >
+                {loading ? 'Inicializando bóveda local...' : 'Crear SuperAdmin Local e Ingresar'}
+              </button>
+            </form>
+          ) : tab === 'login' ? (
             <form onSubmit={handleLogin} className="space-y-3.5 pt-1">
               <div>
                 <label className="block text-xs font-bold text-slate-700 uppercase mb-1">

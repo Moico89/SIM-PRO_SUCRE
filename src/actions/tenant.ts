@@ -1,6 +1,14 @@
 'use server';
 
 import { createClient } from '@/lib/supabase/server';
+import {
+  isOfflineMode,
+  getOfflineParameters,
+  getOfflineFares,
+  getOfflineAuditLogs,
+  getOfflineFleetStore,
+  getOfflineVehicleTypesWithRelations,
+} from '@/lib/storage/offline-store';
 import type { SystemParameters, FareCategory, AuditLog } from '@/types/database';
 
 async function withTimeout<T>(promise: PromiseLike<T>, ms = 1500): Promise<T> {
@@ -11,6 +19,22 @@ async function withTimeout<T>(promise: PromiseLike<T>, ms = 1500): Promise<T> {
 }
 
 export async function getTenantDashboardData(organizationSlug: string = 'sucre') {
+  if (isOfflineMode()) {
+    const fleet = getOfflineFleetStore();
+    const orgId = '0140e25f-10f6-4099-a778-b42d9d191c06';
+    return {
+      parameters: getOfflineParameters(),
+      fares: getOfflineFares(),
+      logs: getOfflineAuditLogs(50),
+      organization: {
+        id: orgId,
+        name: organizationSlug === 'sucre' ? 'GAM Sucre (Modo Local Autónomo)' : `GAM ${organizationSlug} (Local)`,
+      },
+      maintenanceTemplates: fleet.maintenanceTemplates.filter((t) => !t.is_locked),
+      vehicleTypes: getOfflineVehicleTypesWithRelations(orgId).filter((v) => v.is_active),
+    };
+  }
+
   try {
     const supabase = createClient();
 

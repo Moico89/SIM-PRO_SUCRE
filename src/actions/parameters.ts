@@ -3,7 +3,14 @@
 import { createClient } from '@/lib/supabase/server';
 import { requireRole } from '@/lib/auth/guard';
 import { logError, logInfo } from '@/lib/logger';
+import {
+  isOfflineMode,
+  getOfflineParameters,
+  updateOfflineParameter,
+  appendOfflineAuditLog,
+} from '@/lib/storage/offline-store';
 import { UpdateParameterSchema, type UpdateParameterInput } from '@/lib/validations/parameters';
+import type { SystemParameters } from '@/types/database';
 import { revalidatePath } from 'next/cache';
 
 export async function updateSystemParameter(input: UpdateParameterInput) {
@@ -26,6 +33,45 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
   }
 
   try {
+    if (isOfflineMode()) {
+      const prev = getOfflineParameters();
+      const updated = updateOfflineParameter(field as keyof SystemParameters, newValue);
+      const auditEntry = appendOfflineAuditLog({
+        session_id: sessionId,
+        user_id: auth.userId,
+        user_email: auth.email,
+        user_role: auth.role,
+        user_organization: auth.organization,
+        action: 'CAMBIO_PARAMETRO',
+        entity_name: 'system_parameters',
+        entity_id: parameterId,
+        field_name: field,
+        old_value: { [field]: prev[field as keyof SystemParameters] },
+        new_value: { [field]: newValue },
+        justification,
+      });
+
+      try {
+        revalidatePath('/');
+      } catch (revalErr) {
+        logError('parameters:updateSystemParameter:offlineRevalidate', revalErr);
+      }
+
+      logInfo('parameters:updateSystemParameter:offline', 'updated', {
+        tenantId: auth.tenantId,
+        userId: auth.userId,
+        field,
+        newValue,
+      });
+
+      return {
+        success: true,
+        message: `Parámetro '${field}' actualizado localmente a ${newValue} y sellado con hash SHA-256.`,
+        version: updated.version || Date.now(),
+        auditEntry,
+      };
+    }
+
     const supabase = createClient();
 
     const { error: updateErr } = await supabase

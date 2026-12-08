@@ -9,3 +9,5 @@ yarn-error.log*
 *.tsbuildinfo
 .vercel/
 .public/
+release/
+dist-gams/

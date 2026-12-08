@@ -4,7 +4,7 @@ import React, { useState, useEffect, useTransition } from 'react';
 import type { SystemParameters, FareCategory, AuditLog, UserRole } from '@/types/database';
 import type { ScenarioConfig } from '@/types/scenario';
 import { updateSystemParameter } from '@/actions/parameters';
-import { logoutUser } from '@/actions/auth';
+import { logoutUser, getAuthEnvironmentInfo } from '@/actions/auth';
 import { getSharedScenarios, saveSharedScenario, deleteSharedScenario } from '@/actions/scenarios';
 import { OFFICIAL_SCENARIOS } from '@/data/officialScenarios';
 import { createClient } from '@/lib/supabase/client';
@@ -89,7 +89,7 @@ export default function DashboardView({
   const [isAdminPanelOpen, setIsAdminPanelOpen] = useState(false);
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'offline'>('connecting');
+  const [realtimeStatus, setRealtimeStatus] = useState<'connecting' | 'connected' | 'local' | 'offline'>('connecting');
   const [, startTransition] = useTransition();
   
   const [activeVehicleId, setActiveVehicleId] = useState<string>('');
@@ -119,79 +119,100 @@ export default function DashboardView({
     }
   }, []);
 
-  // Suscripción en Tiempo Real con Supabase WebSockets
+  // Suscripción en Tiempo Real con Supabase WebSockets (deshabilitada en Modo Local GAMS)
   useEffect(() => {
-    try {
-      const supabase = createClient();
-      const channel = supabase
-        .channel(`negotiation-live-${params.session_id}`)
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'system_parameters',
-            filter: `session_id=eq.${params.session_id}`,
-          },
-          (payload) => {
-            if (payload.new) {
-              startTransition(() => {
-                setParams((prev) => ({ ...prev, ...(payload.new as Partial<SystemParameters>) }));
-              });
-            }
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: 'UPDATE',
-            schema: 'public',
-            table: 'fare_categories',
-            filter: `session_id=eq.${params.session_id}`,
-          },
-          (payload) => {
-            if (payload.new) {
-              const updated = payload.new as FareCategory;
-              startTransition(() => {
-                setFares((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
-              });
-            }
-          }
-        )
-        .on(
-          'postgres_changes',
-          {
-            event: 'INSERT',
-            schema: 'public',
-            table: 'audit_logs',
-            filter: `session_id=eq.${params.session_id}`,
-          },
-          (payload) => {
-            if (payload.new) {
-              const newLog = payload.new as AuditLog;
-              startTransition(() => {
-                setLogs((prev) => {
-                  if (prev.some((l) => l.id === newLog.id)) return prev;
-                  return [newLog, ...prev];
-                });
-              });
-            }
-          }
-        )
-        .subscribe((status) => {
-          if (status === 'SUBSCRIBED') {
-            setRealtimeStatus('connected');
-          } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
-            setRealtimeStatus('offline');
-          }
-        });
+    let cancelled = false;
+    let cleanup: (() => void) | undefined;
 
-      return () => {
-        supabase.removeChannel(channel);
-      };
-    } catch {
-      setRealtimeStatus('offline');
-    }
+    getAuthEnvironmentInfo()
+      .then((info) => {
+        if (cancelled) return;
+        if (info.offlineMode) {
+          setRealtimeStatus('local');
+          return;
+        }
+        try {
+          const supabase = createClient();
+          const channel = supabase
+            .channel(`negotiation-live-${params.session_id}`)
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'system_parameters',
+                filter: `session_id=eq.${params.session_id}`,
+              },
+              (payload) => {
+                if (payload.new) {
+                  startTransition(() => {
+                    setParams((prev) => ({ ...prev, ...(payload.new as Partial<SystemParameters>) }));
+                  });
+                }
+              }
+            )
+            .on(
+              'postgres_changes',
+              {
+                event: 'UPDATE',
+                schema: 'public',
+                table: 'fare_categories',
+                filter: `session_id=eq.${params.session_id}`,
+              },
+              (payload) => {
+                if (payload.new) {
+                  const updated = payload.new as FareCategory;
+                  startTransition(() => {
+                    setFares((prev) => prev.map((f) => (f.id === updated.id ? updated : f)));
+                  });
+                }
+              }
+            )
+            .on(
+              'postgres_changes',
+              {
+                event: 'INSERT',
+                schema: 'public',
+                table: 'audit_logs',
+                filter: `session_id=eq.${params.session_id}`,
+              },
+              (payload) => {
+                if (payload.new) {
+                  const newLog = payload.new as AuditLog;
+                  startTransition(() => {
+                    setLogs((prev) => {
+                      if (prev.some((l) => l.id === newLog.id)) return prev;
+                      return [newLog, ...prev];
+                    });
+                  });
+                }
+              }
+            )
+            .subscribe((status) => {
+              if (status === 'SUBSCRIBED') {
+                setRealtimeStatus('connected');
+              } else if (status === 'CLOSED' || status === 'CHANNEL_ERROR' || status === 'TIMED_OUT') {
+                setRealtimeStatus('offline');
+              }
+            });
+
+          cleanup = () => {
+            supabase.removeChannel(channel);
+          };
+        } catch (err) {
+          logError('dashboard:realtimeSubscribe', err);
+          setRealtimeStatus('offline');
+        }
+      })
+      .catch((err) => {
+        logError('dashboard:envCheck', err);
+        if (!cancelled) setRealtimeStatus('offline');
+      });
+
+    return () => {
+      cancelled = true;
+      if (cleanup) cleanup();
+    };
   }, [params.session_id]);
 
   // Formateador seguro contra errores de hidratación SSR
@@ -743,12 +764,20 @@ export default function DashboardView({
                 <span className={`w-2 h-2 rounded-full ${
                   realtimeStatus === 'connected' 
                     ? 'bg-emerald-400 animate-pulse' 
+                    : realtimeStatus === 'local'
+                    ? 'bg-cyan-400'
                     : realtimeStatus === 'connecting'
                     ? 'bg-amber-400 animate-pulse'
                     : 'bg-slate-400'
                 }`} />
                 <span className="text-slate-300 font-mono">
-                  {realtimeStatus === 'connected' ? 'En Vivo' : realtimeStatus === 'connecting' ? 'Conectando...' : 'Offline'}
+                  {realtimeStatus === 'connected'
+                    ? 'En Vivo'
+                    : realtimeStatus === 'local'
+                    ? 'Local GAMS'
+                    : realtimeStatus === 'connecting'
+                    ? 'Conectando...'
+                    : 'Offline'}
                 </span>
               </div>
 

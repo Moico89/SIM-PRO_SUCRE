@@ -1,5 +1,7 @@
 import { createClient } from '@/lib/supabase/server';
 import { logError } from '@/lib/logger';
+import { isOfflineMode, getOfflineProfileById } from '@/lib/storage/offline-store';
+import { getOfflineSessionFromCookies } from '@/lib/storage/offline-auth';
 import type { UserRole } from '@/types/database';
 
 export interface AuthContext {
@@ -22,6 +24,27 @@ async function withAuthTimeout<T>(promise: PromiseLike<T>, ms = 2000): Promise<T
  * Throws UNAUTHORIZED if no authenticated user exists.
  */
 export async function requireSession(): Promise<AuthContext> {
+  if (isOfflineMode()) {
+    const session = getOfflineSessionFromCookies();
+    if (!session) {
+      throw new Error('UNAUTHORIZED: Sesión no autenticada.');
+    }
+    const profile = getOfflineProfileById(session.userId);
+    if (!profile) {
+      throw new Error('UNAUTHORIZED: Sesión no autenticada.');
+    }
+    if (profile.is_active === false) {
+      throw new Error('FORBIDDEN: Cuenta desactivada.');
+    }
+    return {
+      userId: profile.id,
+      email: profile.email,
+      role: profile.role,
+      organization: profile.organization,
+      tenantId: profile.tenant_id || 'tenant-gams-sucre',
+    };
+  }
+
   const supabase = createClient();
 
   let user: { id: string; email?: string } | null = null;
