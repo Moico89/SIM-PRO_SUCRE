@@ -186,11 +186,19 @@ export async function loginUser(input: z.infer<typeof SignInSchema>) {
         email: emailLower,
         password,
       }),
-      3000
+      6000
     );
 
     if (error || !data?.user) {
       if (error) logError('auth:loginUser:signIn', error, { email: emailLower });
+      const rawMsg = error?.message?.toLowerCase() || '';
+      if (rawMsg.includes('email not confirmed')) {
+        return {
+          success: false,
+          error:
+            'Correo pendiente de confirmación en Supabase. Confirma tu email o pide al SuperAdmin habilitar tu cuenta.',
+        };
+      }
       return { success: false, error: 'Credenciales inválidas o usuario no registrado.' };
     }
 
@@ -340,7 +348,9 @@ export async function registerUser(input: z.infer<typeof SignUpSchema>) {
 
     return {
       success: true,
-      message: `Usuario ${fullName.trim()} (${assignedRole}) registrado exitosamente. Ya puede iniciar sesión.`,
+      message: data.session
+        ? `Usuario ${fullName.trim()} (${assignedRole}) registrado exitosamente. Ya puede iniciar sesión.`
+        : `Registro recibido para ${fullName.trim()} (${assignedRole}). Revisa tu correo y confirma el enlace antes de iniciar sesión.`,
       user: { id: data.user.id, email: emailLower },
     };
   } catch (err: unknown) {
