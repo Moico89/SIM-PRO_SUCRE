@@ -251,8 +251,16 @@ namespace TarifySetup
                 if (string.Equals(arg, "/S", StringComparison.OrdinalIgnoreCase) ||
                     string.Equals(arg, "-s", StringComparison.OrdinalIgnoreCase))
                 {
-                    Install(GetDefaultInstallDir(), true, null);
-                    return 0;
+                    try
+                    {
+                        Install(GetDefaultInstallDir(), true, null);
+                        return 0;
+                    }
+                    catch (Exception ex)
+                    {
+                        Console.Error.WriteLine("Error en instalacion silenciosa: " + ex.Message);
+                        return 1;
+                    }
                 }
             }
 
@@ -267,7 +275,19 @@ namespace TarifySetup
             if (onProgress != null) onProgress(5, "Cerrando instancias previas de Tarify OS...");
             StopRunningInstances();
 
-            Directory.CreateDirectory(targetDir);
+            try
+            {
+                Directory.CreateDirectory(targetDir);
+            }
+            catch (UnauthorizedAccessException uaEx)
+            {
+                throw new UnauthorizedAccessException(
+                    "Acceso denegado al crear '" + targetDir + "'. " +
+                    "Esto ocurre si Windows Defender/Antivirus bloquea escritura en AppData o falta permiso. " +
+                    "Pruebe elegir otra carpeta con 'Examinar...' (ej. C:\\TarifyOS-GAMS) o ejecutar como Administrador.",
+                    uaEx
+                );
+            }
 
             using (Stream resStream = Assembly.GetExecutingAssembly().GetManifestResourceStream("TarifyPayload.zip"))
             {

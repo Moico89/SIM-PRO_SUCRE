@@ -1,4 +1,4 @@
-﻿param(
+param(
   [switch]$SkipBuild
 )
 
@@ -69,7 +69,8 @@ Copy-Item -Path (Join-Path $Root "desktop\LEEME_GAMS.txt") -Destination (Join-Pa
 Write-Host "==> 4. Compilando TarifyOS-GAMS.exe (Launcher nativo)..."
 $LauncherOut = Join-Path $StageDir "TarifyOS-GAMS.exe"
 $IconPath = Join-Path $Root "public\favicon.ico"
-& $CscExe /nologo /optimize+ /target:winexe /win32icon:"$IconPath" /out:"$LauncherOut" `
+$ManifestPath = Join-Path $Root "desktop\app.manifest"
+& $CscExe /nologo /optimize+ /target:winexe "/win32icon:$IconPath" "/win32manifest:$ManifestPath" "/out:$LauncherOut" `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll `
   (Join-Path $Root "desktop\TarifyLauncher.cs")
 if ($LASTEXITCODE -ne 0) {
@@ -89,7 +90,7 @@ Add-Type -AssemblyName System.IO.Compression.FileSystem
 Write-Host "==> 6. Compilando Tarify-OS-GAMS-Setup.exe (Instalador autónomo Windows)..."
 if (Test-Path $SetupExe) { Remove-Item -Force $SetupExe }
 $FrameworkDir = "C:\Windows\Microsoft.NET\Framework64\v4.0.30319"
-& $CscExe /nologo /optimize+ /target:winexe "/win32icon:$IconPath" "/out:$SetupExe" `
+& $CscExe /nologo /optimize+ /target:winexe "/win32icon:$IconPath" "/win32manifest:$ManifestPath" "/out:$SetupExe" `
   /r:System.Windows.Forms.dll /r:System.Drawing.dll `
   "/r:$FrameworkDir\System.IO.Compression.dll" `
   "/r:$FrameworkDir\System.IO.Compression.FileSystem.dll" `
