@@ -169,14 +169,14 @@ export default function GamsHeader({
             <span className="text-slate-300 truncate">Gobernanza Sucre</span>
           </div>
 
-          {/* Live Study Indicator */}
+          {/* Live Legal Tariff Indicator */}
           <div className="flex items-center gap-2 text-[11px] font-mono text-slate-200 shrink-0">
             <span className="relative flex h-2 w-2">
-              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-[#E5A918] opacity-75" />
+              <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-75" />
               <span className="relative inline-flex rounded-full h-2 w-2 bg-[#E5A918]" />
             </span>
-            <span className="hidden sm:inline text-slate-300">Estudio Sucre v3.3 ·</span>
-            <span className="text-[#E5A918] font-bold">Diésel Bs. 17,95/l</span>
+            <span className="hidden sm:inline text-slate-300">Tarifario Vigente ·</span>
+            <span className="text-[#E5A918] font-bold">R.M. 048/2026</span>
           </div>
         </div>
 

@@ -237,10 +237,7 @@ namespace TarifySetup
 
         public static string GetDefaultInstallDir()
         {
-            return Path.Combine(
-                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
-                "TarifyOS-GAMS"
-            );
+            return @"C:\TarifyOS-GAMS";
         }
 
         [STAThread]

@@ -3,9 +3,9 @@
 import React, { useState } from 'react';
 import {
   CONCERTATION_ACTORS,
-  COV_COST_BREAKDOWN,
-  DIESEL_SENSITIVITY_POINTS,
-  GAMS_BASELINE_METRICS,
+  COV_ARCHITECTURE_PILLARS,
+  GAMS_STRUCTURAL_METRICS,
+  type CovPillarId,
 } from './gamsData';
 
 interface GamsFeaturesAndShowcaseProps {
@@ -13,32 +13,50 @@ interface GamsFeaturesAndShowcaseProps {
   onOpenSimulator: () => void;
 }
 
-function formatBs(value: number, decimals = 2): string {
-  return value.toLocaleString('es-BO', {
-    minimumFractionDigits: decimals,
-    maximumFractionDigits: decimals,
-  });
-}
+const PILLAR_NODE_COORDS: Record<
+  CovPillarId,
+  { y: number; pathD: string }
+> = {
+  'costos-variables': {
+    y: 36,
+    pathD: 'M 152 36 C 204 36, 212 110, 260 116',
+  },
+  'costos-fijos': {
+    y: 92,
+    pathD: 'M 152 92 C 200 92, 216 118, 258 122',
+  },
+  'mantenimiento-52': {
+    y: 148,
+    pathD: 'M 152 148 C 200 148, 216 130, 258 128',
+  },
+  'capital-depreciacion': {
+    y: 204,
+    pathD: 'M 152 204 C 204 204, 212 140, 260 134',
+  },
+};
 
 export default function GamsFeaturesAndShowcase({
   onOpenLogin,
   onOpenSimulator,
 }: GamsFeaturesAndShowcaseProps) {
-  const [selectedDieselIdx, setSelectedDieselIdx] = useState<number>(0);
-  const activePoint = DIESEL_SENSITIVITY_POINTS[selectedDieselIdx] || DIESEL_SENSITIVITY_POINTS[0];
+  const [selectedPillarId, setSelectedPillarId] = useState<CovPillarId>('costos-variables');
+
+  const activePillar =
+    COV_ARCHITECTURE_PILLARS.find((pillar) => pillar.id === selectedPillarId) ||
+    COV_ARCHITECTURE_PILLARS[0];
 
   return (
     <>
       {/* ========================================================================= */}
-      {/* SHOWCASE CONSOLA DE FISCALIZACIÓN GAMS                                    */}
+      {/* SHOWCASE: DIAGRAMA INTERACTIVO ANIMADO DE ARQUITECTURA COV                */}
       {/* ========================================================================= */}
       <section
         id="consola"
         className="py-20 sm:py-24 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8"
-        data-purpose="dashboard-showcase"
+        data-purpose="cov-architecture-showcase"
       >
         <div className="grid grid-cols-1 lg:grid-cols-12 gap-12 items-center">
-          {/* Panel Izquierdo: Ventana de Consola de Fiscalización */}
+          {/* Panel Izquierdo: Diagrama Interactivo Animado de Arquitectura COV */}
           <div className="lg:col-span-7">
             <div className="bg-white rounded-2xl border border-slate-200 shadow-2xl overflow-hidden">
               {/* Barra Superior Ventana */}
@@ -50,271 +68,424 @@ export default function GamsFeaturesAndShowcase({
                     <span className="w-2.5 h-2.5 rounded-full bg-[#B8BCC0]" />
                   </div>
                   <span className="text-xs font-semibold text-white tracking-wide">
-                    Tarify OS — Consola de Fiscalización GAMS
+                    Tarify OS — Arquitectura Econométrica COV
                   </span>
                 </div>
                 <span className="text-[11px] font-mono bg-[#14171C] text-[#E5A918] px-2.5 py-0.5 rounded border border-white/10">
-                  Sucre · 987 Uds
+                  {GAMS_STRUCTURAL_METRICS.resolutionCode} · {GAMS_STRUCTURAL_METRICS.auditHashStandard}
                 </span>
               </div>
 
-              {/* Fila de KPIs Oficiales Calibrados */}
-              <div className="p-5 bg-slate-50 border-b border-slate-200">
-                <div className="grid grid-cols-2 sm:grid-cols-4 gap-3">
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">
-                      Costo Reg. / Mes
-                    </span>
-                    <div className="text-base sm:text-lg font-extrabold font-mono text-[#181B20] mt-1">
-                      Bs. 18.761,03
-                    </div>
-                    <span className="text-[10px] text-[#D32F2F] font-semibold">
-                      OPEX + CAPEX 11%
-                    </span>
-                  </div>
-
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">
-                      Tarifa Ponderada
-                    </span>
-                    <div className="text-base sm:text-lg font-extrabold font-mono text-[#D32F2F] mt-1">
-                      Bs. {formatBs(GAMS_BASELINE_METRICS.weightedTechnicalFareBs, 4)}
-                    </div>
-                    <span className="text-[10px] text-slate-600 font-semibold">
-                      Base 6 categorías
-                    </span>
-                  </div>
-
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">
-                      Adulto Técnica
-                    </span>
-                    <div className="text-base sm:text-lg font-extrabold font-mono text-[#181B20] mt-1">
-                      Bs. {formatBs(GAMS_BASELINE_METRICS.adultTechnicalFareBs)}
-                    </div>
-                    <span className="text-[10px] text-amber-700 font-semibold">
-                      Diésel Bs. 17,95/l
-                    </span>
-                  </div>
-
-                  <div className="bg-white p-3 rounded-xl border border-slate-200 shadow-sm">
-                    <span className="text-[10px] font-semibold uppercase text-slate-500">
-                      Mantenimiento v2
-                    </span>
-                    <div className="text-base sm:text-lg font-extrabold font-mono text-[#181B20] mt-1">
-                      Bs. 2.840,17
-                    </div>
-                    <span className="text-[10px] text-emerald-700 font-semibold">
-                      52 ítems auditados
-                    </span>
-                  </div>
+              {/* Barra Interactiva de 4 Pilares */}
+              <div className="px-4 sm:px-5 pt-4 pb-3 bg-slate-50 border-b border-slate-200">
+                <div className="flex items-center justify-between mb-2">
+                  <span className="text-[10px] font-extrabold uppercase tracking-widest text-slate-500">
+                    4 Pilares Auditables del Modelo COV (Seleccione un pilar)
+                  </span>
+                  <span className="text-[10px] font-mono text-[#D32F2F] font-bold">
+                    {activePillar.code}
+                  </span>
+                </div>
+                <div
+                  className="grid grid-cols-2 sm:grid-cols-4 gap-2"
+                  role="tablist"
+                  aria-label="Pilares de arquitectura COV"
+                >
+                  {COV_ARCHITECTURE_PILLARS.map((pillar) => {
+                    const isSelected = pillar.id === activePillar.id;
+                    return (
+                      <button
+                        key={pillar.id}
+                        type="button"
+                        role="tab"
+                        aria-selected={isSelected}
+                        onClick={() => setSelectedPillarId(pillar.id)}
+                        className={`px-2.5 py-2 rounded-xl text-[11px] font-bold border transition-all cursor-pointer text-left ${
+                          isSelected
+                            ? 'bg-[#1F2328] text-white border-[#1F2328] shadow-md'
+                            : 'bg-white text-slate-700 border-slate-200 hover:border-slate-400'
+                        }`}
+                      >
+                        <div className="flex items-center gap-1.5">
+                          <span
+                            className="w-2 h-2 rounded-full shrink-0"
+                            style={{ backgroundColor: pillar.accentHex }}
+                          />
+                          <span className="truncate">{pillar.shortTitle}</span>
+                        </div>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
 
-              {/* Cuerpo Principal: Estructura COV + Curva de Sensibilidad Diésel */}
-              <div className="p-5 sm:p-6 space-y-5">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {/* Desglose Estructura COV */}
-                  <div className="border border-slate-200 rounded-xl p-4 bg-white">
-                    <div className="flex items-center justify-between mb-3">
-                      <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#181B20]">
-                        Estructura COV Mensual / Unidad
-                      </h3>
-                      <span className="text-[10px] font-mono text-slate-500">Bs. / Mes</span>
-                    </div>
+              {/* Lienzo SVG Animado de Flujo COV -> Núcleo Tarify OS -> Gobernanza */}
+              <div className="p-4 sm:p-5 bg-[#14171C] relative overflow-hidden">
+                <div className="absolute inset-0 isometric-grid opacity-20 pointer-events-none" />
 
-                    <div className="space-y-3">
-                      {COV_COST_BREAKDOWN.map((item) => (
-                        <div key={item.id}>
-                          <div className="flex items-baseline justify-between text-xs mb-1">
-                            <span className="font-semibold text-slate-800">{item.label}</span>
-                            <span className={`font-mono font-bold ${item.badgeTextClass}`}>
-                              Bs. {formatBs(item.monthlyBs)} ({formatBs(item.sharePct, 1)}%)
-                            </span>
-                          </div>
-                          <div className="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
-                            <div
-                              className={`h-full rounded-full ${item.barColorClass}`}
-                              style={{ width: `${Math.min(100, item.sharePct * 2)}%` }}
-                            />
-                          </div>
-                          <div className="text-[10px] text-slate-500 mt-0.5">{item.detail}</div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
+                <svg
+                  className="w-full h-auto block relative z-10"
+                  viewBox="0 0 560 242"
+                  role="img"
+                  aria-label="Diagrama animado de flujo desde los 4 pilares COV hacia el núcleo Tarify OS COV y sus salidas de Auditoría SHA-256 y Respaldo R.M. 048/2026"
+                >
+                  <defs>
+                    <radialGradient id="coreGlowGrad" cx="50%" cy="50%" r="50%">
+                      <stop offset="0%" stopColor="#E04438" stopOpacity="0.35" />
+                      <stop offset="65%" stopColor="#E5A918" stopOpacity="0.12" />
+                      <stop offset="100%" stopColor="#14171C" stopOpacity="0" />
+                    </radialGradient>
+                    <linearGradient id="outShaGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#E5A918" />
+                      <stop offset="100%" stopColor="#10B981" />
+                    </linearGradient>
+                    <linearGradient id="outRmGrad" x1="0%" y1="0%" x2="100%" y2="0%">
+                      <stop offset="0%" stopColor="#E04438" />
+                      <stop offset="100%" stopColor="#E5A918" />
+                    </linearGradient>
+                  </defs>
 
-                  {/* Curva de Sensibilidad Diésel SVG Interactiva */}
-                  <div className="border border-slate-200 rounded-xl p-4 bg-white flex flex-col justify-between">
-                    <div>
-                      <div className="flex items-center justify-between mb-2">
-                        <h3 className="text-xs font-extrabold uppercase tracking-wider text-[#181B20]">
-                          Curva de Sensibilidad Diésel
-                        </h3>
-                        <span className="text-[10px] font-mono font-bold text-[#D32F2F]">
-                          Bs. 17,95 → Bs. 20,57/l
-                        </span>
-                      </div>
+                  {/* Halo del núcleo central */}
+                  <circle cx="300" cy="124" r="64" fill="url(#coreGlowGrad)" />
 
-                      {/* Selector de punto de sensibilidad */}
-                      <div className="grid grid-cols-3 gap-1.5 mb-3">
-                        {DIESEL_SENSITIVITY_POINTS.map((pt, idx) => {
-                          const isSelected = idx === selectedDieselIdx;
-                          return (
-                            <button
-                              key={pt.dieselPriceBs}
-                              type="button"
-                              onClick={() => setSelectedDieselIdx(idx)}
-                              className={`py-1.5 px-2 rounded-lg text-[10px] font-mono font-bold border transition-colors cursor-pointer ${
-                                isSelected
-                                  ? 'bg-[#1F2328] text-[#E5A918] border-[#1F2328]'
-                                  : 'bg-slate-50 text-slate-600 border-slate-200 hover:border-slate-400'
-                              }`}
-                            >
-                              Bs. {formatBs(pt.dieselPriceBs)}/l
-                            </button>
-                          );
-                        })}
-                      </div>
+                  {/* Líneas de flujo de entrada desde los 4 pilares hacia el núcleo */}
+                  {COV_ARCHITECTURE_PILLARS.map((pillar) => {
+                    const coords = PILLAR_NODE_COORDS[pillar.id];
+                    const isSelected = pillar.id === activePillar.id;
+                    const pathId = `covFlow-${pillar.id}`;
+                    return (
+                      <g key={pillar.id}>
+                        <path
+                          id={pathId}
+                          d={coords.pathD}
+                          fill="none"
+                          stroke={isSelected ? pillar.accentHex : '#475569'}
+                          strokeOpacity={isSelected ? 0.32 : 0.25}
+                          strokeWidth={isSelected ? 5 : 2.5}
+                          strokeLinecap="round"
+                        />
+                        <path
+                          d={coords.pathD}
+                          fill="none"
+                          stroke={isSelected ? pillar.accentHex : '#94A3B8'}
+                          strokeOpacity={isSelected ? 1 : 0.5}
+                          strokeWidth={isSelected ? 2.4 : 1.4}
+                          strokeDasharray="6 6"
+                          className={isSelected ? 'animate-dash-flow' : 'animate-dash-flow-slow'}
+                        />
+                        {isSelected && (
+                          <circle r="4" fill="#E5A918" stroke="#FFFFFF" strokeWidth="1.2">
+                            <animateMotion dur="2.1s" repeatCount="indefinite">
+                              <mpath href={`#${pathId}`} />
+                            </animateMotion>
+                          </circle>
+                        )}
+                      </g>
+                    );
+                  })}
 
-                      {/* Gráfico Vectorial SVG Curva de Sensibilidad */}
-                      <div className="relative h-32 bg-slate-50 rounded-lg border border-slate-200/80 p-3">
-                        <svg
-                          className="w-full h-full overflow-visible"
-                          viewBox="0 0 240 90"
-                          preserveAspectRatio="none"
-                          aria-label="Curva de sensibilidad tarifa técnica adulto respecto al precio del diésel"
+                  {/* Líneas de flujo de salida hacia Auditoría SHA-256 y Respaldo R.M. 048/2026 */}
+                  <path
+                    id="covOutSha"
+                    d="M 342 114 C 378 106, 386 74, 418 74"
+                    fill="none"
+                    stroke="#10B981"
+                    strokeOpacity="0.25"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 342 114 C 378 106, 386 74, 418 74"
+                    fill="none"
+                    stroke="url(#outShaGrad)"
+                    strokeWidth="2.2"
+                    strokeDasharray="6 6"
+                    className="animate-dash-flow"
+                  />
+                  <circle r="3.5" fill="#10B981" stroke="#FFFFFF" strokeWidth="1">
+                    <animateMotion dur="2.4s" repeatCount="indefinite">
+                      <mpath href="#covOutSha" />
+                    </animateMotion>
+                  </circle>
+
+                  <path
+                    id="covOutRm"
+                    d="M 342 134 C 378 142, 386 172, 418 172"
+                    fill="none"
+                    stroke="#E04438"
+                    strokeOpacity="0.25"
+                    strokeWidth="4.5"
+                    strokeLinecap="round"
+                  />
+                  <path
+                    d="M 342 134 C 378 142, 386 172, 418 172"
+                    fill="none"
+                    stroke="url(#outRmGrad)"
+                    strokeWidth="2.2"
+                    strokeDasharray="6 6"
+                    className="animate-dash-flow"
+                  />
+                  <circle r="3.5" fill="#E04438" stroke="#FFFFFF" strokeWidth="1">
+                    <animateMotion dur="2.6s" begin="-1.1s" repeatCount="indefinite">
+                      <mpath href="#covOutRm" />
+                    </animateMotion>
+                  </circle>
+
+                  {/* 4 Nodos de Pilares Clicables (Izquierda) */}
+                  {COV_ARCHITECTURE_PILLARS.map((pillar) => {
+                    const coords = PILLAR_NODE_COORDS[pillar.id];
+                    const isSelected = pillar.id === activePillar.id;
+                    return (
+                      <g
+                        key={pillar.id}
+                        role="button"
+                        tabIndex={0}
+                        aria-label={`Inspeccionar ${pillar.title}`}
+                        onClick={() => setSelectedPillarId(pillar.id)}
+                        onKeyDown={(event) => {
+                          if (event.key === 'Enter' || event.key === ' ') {
+                            event.preventDefault();
+                            setSelectedPillarId(pillar.id);
+                          }
+                        }}
+                        className="cursor-pointer focus:outline-none"
+                      >
+                        <rect
+                          x="12"
+                          y={coords.y - 20}
+                          width="140"
+                          height="40"
+                          rx="10"
+                          fill={isSelected ? '#232832' : '#1A1E25'}
+                          stroke={isSelected ? pillar.accentHex : '#334155'}
+                          strokeWidth={isSelected ? 2 : 1.1}
+                        />
+                        <circle cx="26" cy={coords.y} r="4.5" fill={pillar.accentHex} />
+                        <text
+                          x="38"
+                          y={coords.y - 3}
+                          fill="#FFFFFF"
+                          fontSize="9.8"
+                          fontWeight="700"
+                          fontFamily="ui-sans-serif, system-ui, sans-serif"
                         >
-                          <defs>
-                            <linearGradient id="gamsCurveFill" x1="0" y1="0" x2="0" y2="1">
-                              <stop offset="0%" stopColor="#E04438" stopOpacity="0.24" />
-                              <stop offset="100%" stopColor="#E04438" stopOpacity="0.02" />
-                            </linearGradient>
-                          </defs>
-                          {/* Líneas guía horizontales */}
-                          <line x1="12" y1="20" x2="228" y2="20" stroke="#CBD5E1" strokeDasharray="3 3" strokeWidth="1" />
-                          <line x1="12" y1="48" x2="228" y2="48" stroke="#CBD5E1" strokeDasharray="3 3" strokeWidth="1" />
-                          <line x1="12" y1="76" x2="228" y2="76" stroke="#CBD5E1" strokeDasharray="3 3" strokeWidth="1" />
+                          {pillar.shortTitle}
+                        </text>
+                        <text
+                          x="38"
+                          y={coords.y + 10}
+                          fill={isSelected ? '#E5A918' : '#94A3B8'}
+                          fontSize="7.8"
+                          fontFamily="ui-monospace, SFMono-Regular, monospace"
+                        >
+                          {pillar.code} · {pillar.tag.slice(0, 16)}
+                        </text>
+                      </g>
+                    );
+                  })}
 
-                          {/* Área bajo la curva */}
-                          <path
-                            d="M 20 68 Q 120 46 220 20 L 220 82 L 20 82 Z"
-                            fill="url(#gamsCurveFill)"
-                          />
-                          {/* Línea de tendencia */}
-                          <path
-                            d="M 20 68 Q 120 46 220 20"
-                            fill="none"
-                            stroke="#D32F2F"
-                            strokeWidth="3"
-                            strokeLinecap="round"
-                          />
+                  {/* Núcleo Central Rotatorio/Pulsante: Tarify OS COV */}
+                  <g>
+                    <circle
+                      cx="300"
+                      cy="124"
+                      r="44"
+                      fill="none"
+                      stroke="#E5A918"
+                      strokeOpacity="0.5"
+                      strokeWidth="1.4"
+                      strokeDasharray="6 5"
+                      className="animate-core-spin"
+                    />
+                    <circle
+                      cx="300"
+                      cy="124"
+                      r="36"
+                      fill="#1B1F26"
+                      stroke="#E04438"
+                      strokeWidth="2.2"
+                    />
+                    <circle
+                      cx="300"
+                      cy="124"
+                      r="30"
+                      fill="#14171C"
+                      stroke="#FFFFFF"
+                      strokeOpacity="0.12"
+                      strokeWidth="1"
+                    />
+                    <text
+                      x="300"
+                      y="117"
+                      textAnchor="middle"
+                      fill="#E5A918"
+                      fontSize="8.5"
+                      fontWeight="700"
+                      fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    >
+                      NÚCLEO
+                    </text>
+                    <text
+                      x="300"
+                      y="130"
+                      textAnchor="middle"
+                      fill="#FFFFFF"
+                      fontSize="11"
+                      fontWeight="800"
+                      fontFamily="ui-sans-serif, system-ui, sans-serif"
+                    >
+                      Tarify OS
+                    </text>
+                    <text
+                      x="300"
+                      y="141"
+                      textAnchor="middle"
+                      fill="#CBD5E1"
+                      fontSize="8"
+                      fontWeight="700"
+                      fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    >
+                      MOTOR COV
+                    </text>
+                  </g>
 
-                          {/* Puntos interactivos */}
-                          {[
-                            { x: 20, y: 68, idx: 0 },
-                            { x: 120, y: 45, idx: 1 },
-                            { x: 220, y: 20, idx: 2 },
-                          ].map((node) => {
-                            const active = node.idx === selectedDieselIdx;
-                            return (
-                              <g key={node.idx}>
-                                {active && (
-                                  <circle cx={node.x} cy={node.y} r="9" fill="#E5A918" fillOpacity="0.3" />
-                                )}
-                                <circle
-                                  cx={node.x}
-                                  cy={node.y}
-                                  r={active ? 5.5 : 4}
-                                  fill={active ? '#E5A918' : '#1F2328'}
-                                  stroke="#FFFFFF"
-                                  strokeWidth="1.5"
-                                />
-                              </g>
-                            );
-                          })}
-                        </svg>
-                      </div>
-                    </div>
+                  {/* Nodo Salida 1: Auditoría SHA-256 */}
+                  <g>
+                    <rect
+                      x="418"
+                      y="46"
+                      width="130"
+                      height="56"
+                      rx="11"
+                      fill="#1A1E25"
+                      stroke="#10B981"
+                      strokeWidth="1.6"
+                    />
+                    <circle cx="434" cy="64" r="4" fill="#10B981" />
+                    <text
+                      x="444"
+                      y="67"
+                      fill="#FFFFFF"
+                      fontSize="10"
+                      fontWeight="700"
+                      fontFamily="ui-sans-serif, system-ui, sans-serif"
+                    >
+                      Auditoría SHA-256
+                    </text>
+                    <text
+                      x="430"
+                      y="84"
+                      fill="#94A3B8"
+                      fontSize="8"
+                      fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    >
+                      Bitácora inmutable
+                    </text>
+                    <text
+                      x="430"
+                      y="94"
+                      fill="#6EE7B7"
+                      fontSize="7.6"
+                      fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    >
+                      RBAC · Actas PDF/XLS
+                    </text>
+                  </g>
 
-                    {/* Resumen Punto Seleccionado */}
-                    <div className="mt-3 rounded-lg bg-[#1F2328] text-white p-3 flex items-center justify-between gap-2">
-                      <div>
-                        <div className="text-[10px] text-[#E5A918] uppercase font-bold">
-                          {activePoint.label} ({activePoint.deltaAdultPct})
-                        </div>
-                        <div className="text-xs font-mono text-slate-300 mt-0.5">
-                          COV: Bs. {formatBs(activePoint.regulatoryCostBs)}/mes
-                        </div>
-                      </div>
-                      <div className="text-right">
-                        <div className="text-[10px] text-slate-400">Adulto Técnica</div>
-                        <div className="text-base font-extrabold font-mono text-white">
-                          Bs. {formatBs(activePoint.adultTechnicalFareBs)}
-                        </div>
-                      </div>
-                    </div>
+                  {/* Nodo Salida 2: Respaldo R.M. 048/2026 */}
+                  <g>
+                    <rect
+                      x="418"
+                      y="144"
+                      width="130"
+                      height="56"
+                      rx="11"
+                      fill="#1A1E25"
+                      stroke="#E5A918"
+                      strokeWidth="1.6"
+                    />
+                    <circle cx="434" cy="162" r="4" fill="#E04438" />
+                    <text
+                      x="444"
+                      y="165"
+                      fill="#FFFFFF"
+                      fontSize="10"
+                      fontWeight="700"
+                      fontFamily="ui-sans-serif, system-ui, sans-serif"
+                    >
+                      R.M. 048/2026
+                    </text>
+                    <text
+                      x="430"
+                      y="182"
+                      fill="#94A3B8"
+                      fontSize="8"
+                      fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    >
+                      Respaldo normativo
+                    </text>
+                    <text
+                      x="430"
+                      y="192"
+                      fill="#E5A918"
+                      fontSize="7.6"
+                      fontFamily="ui-monospace, SFMono-Regular, monospace"
+                    >
+                      6 Categorías · Sucre
+                    </text>
+                  </g>
+                </svg>
+              </div>
+
+              {/* Panel Explicativo Dinámico del Pilar Seleccionado */}
+              <div className="p-5 sm:p-6 bg-white border-t border-slate-200 space-y-4">
+                <div className="flex flex-wrap items-center justify-between gap-2">
+                  <div>
+                    <span
+                      className={`inline-block text-[10px] font-extrabold uppercase tracking-wider px-2.5 py-0.5 rounded-full border ${activePillar.badgeClass}`}
+                    >
+                      {activePillar.code} · {activePillar.tag}
+                    </span>
+                    <h3 className="text-base sm:text-lg font-extrabold text-[#181B20] mt-1.5">
+                      {activePillar.title}
+                    </h3>
                   </div>
+                  <span className="text-[11px] font-mono text-slate-500 bg-slate-100 px-2.5 py-1 rounded-lg">
+                    Modelado en Simulador
+                  </span>
                 </div>
 
-                {/* Tabla Compacta de Escenarios Oficiales Sucre */}
-                <div className="border border-slate-200 rounded-xl overflow-hidden">
-                  <div className="px-4 py-2.5 bg-slate-100 border-b border-slate-200 flex items-center justify-between">
-                    <span className="text-xs font-extrabold text-[#181B20]">
-                      Matriz Comparativa de Tarifas Sucre (265.569 pax/día)
-                    </span>
-                    <span className="text-[10px] font-mono text-slate-500">
-                      IPK: 3,22 pax/km
-                    </span>
-                  </div>
-                  <div className="overflow-x-auto">
-                    <table className="w-full text-left text-xs">
-                      <thead className="bg-slate-50 text-slate-600 text-[10px] uppercase border-b border-slate-200">
-                        <tr>
-                          <th className="py-2 px-4 font-bold">Escenario</th>
-                          <th className="py-2 px-4 font-bold">Adulto</th>
-                          <th className="py-2 px-4 font-bold">Ponderada</th>
-                          <th className="py-2 px-4 font-bold">Cobertura</th>
-                          <th className="py-2 px-4 font-bold">Dictamen</th>
-                        </tr>
-                      </thead>
-                      <tbody className="divide-y divide-slate-100 text-slate-700">
-                        <tr>
-                          <td className="py-2 px-4 font-bold text-[#181B20]">Tarifa Técnica COV</td>
-                          <td className="py-2 px-4 font-mono">Bs. 3,44</td>
-                          <td className="py-2 px-4 font-mono">Bs. 2,6818</td>
-                          <td className="py-2 px-4 font-mono font-bold text-amber-700">100,0%</td>
-                          <td className="py-2 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800">
-                              Equilibrio Exacto
-                            </span>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td className="py-2 px-4 font-bold text-[#181B20]">Social 2 (Recomendado)</td>
-                          <td className="py-2 px-4 font-mono">Bs. 3,50</td>
-                          <td className="py-2 px-4 font-mono">Bs. 2,7900</td>
-                          <td className="py-2 px-4 font-mono font-bold text-emerald-700">104,0%</td>
-                          <td className="py-2 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800">
-                              Óptimo Social
-                            </span>
-                          </td>
-                        </tr>
-                        <tr>
-                          <td className="py-2 px-4 font-bold text-[#181B20]">Social 1 (Concertación)</td>
-                          <td className="py-2 px-4 font-mono">Bs. 3,80</td>
-                          <td className="py-2 px-4 font-mono">Bs. 2,9600</td>
-                          <td className="py-2 px-4 font-mono font-bold text-slate-700">110,4%</td>
-                          <td className="py-2 px-4">
-                            <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-slate-200 text-slate-800">
-                              Renovación Flota
-                            </span>
-                          </td>
-                        </tr>
-                      </tbody>
-                    </table>
-                  </div>
+                <p className="text-xs sm:text-sm text-slate-600 leading-relaxed">
+                  {activePillar.summary}
+                </p>
+
+                <ul className="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+                  {activePillar.auditCriteria.map((criterion) => (
+                    <li
+                      key={criterion}
+                      className="rounded-xl bg-slate-50 border border-slate-200/90 p-3 text-[11px] text-slate-700 leading-relaxed flex items-start gap-2"
+                    >
+                      <svg
+                        className="w-3.5 h-3.5 text-[#D32F2F] shrink-0 mt-0.5"
+                        fill="none"
+                        stroke="currentColor"
+                        viewBox="0 0 24 24"
+                      >
+                        <path
+                          d="M5 13l4 4L19 7"
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2.4"
+                        />
+                      </svg>
+                      <span>{criterion}</span>
+                    </li>
+                  ))}
+                </ul>
+
+                <div className="rounded-xl bg-[#1F2328] text-slate-200 px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[11px]">
+                  <span className="font-semibold text-[#E5A918]">Integración COV:</span>
+                  <span className="text-slate-200">{activePillar.governanceOutput}</span>
                 </div>
               </div>
             </div>
@@ -330,8 +501,9 @@ export default function GamsFeaturesAndShowcase({
                 Del Cálculo Aislado a la Gobernanza Auditada
               </h2>
               <p className="text-sm text-slate-600 leading-relaxed">
-                Tarify OS reemplaza hojas de cálculo dispersas por un motor econométrico único y verificable,
-                permitiendo a la Comisión Tarifaria de Sucre auditar cada boliviano del costo por kilómetro.
+                Tarify OS reemplaza hojas de cálculo dispersas por un motor econométrico transparente y
+                verificable, permitiendo a la Comisión Tarifaria de Sucre auditar los 4 pilares del COV
+                sin exponer estimaciones volátiles fuera de sesión técnica.
               </p>
             </div>
 
@@ -342,11 +514,12 @@ export default function GamsFeaturesAndShowcase({
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-[#181B20]">
-                    Canasta de Insumos Homologada
+                    Canasta Técnica de 4 Pilares Homologados
                   </h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Combustible Diésel (Bs. 8.154,14), planilla laboral (Bs. 3.575,00) y mantenimiento
-                    de 52 ítems Nissan Civilian (Bs. 2.840,17) integrados en tiempo real.
+                    Integra costos variables, costos fijos laborales, planilla mecánica de{' '}
+                    {GAMS_STRUCTURAL_METRICS.maintenanceItemsCount} ítems y reposición de capital en un único
+                    entorno parametrizable.
                   </p>
                 </div>
               </div>
@@ -357,11 +530,11 @@ export default function GamsFeaturesAndShowcase({
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-[#181B20]">
-                    Pruebas de Estrés Diésel y Demanda
+                    Protección Social Multi-Categoría R.M. 048/2026
                   </h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Evalúa de inmediato el impacto sobre la tarifa técnica ante oscilaciones del combustible
-                    entre Bs. 17,95/l y Bs. 20,57/l sin comprometer el servicio.
+                    Resguarda la escala oficial vigente desde Bs. 4,00 (Adulto) hasta Bs. 0,00 (Discapacidad y
+                    menores de 5 años) en las {GAMS_STRUCTURAL_METRICS.routesCount} rutas urbanas.
                   </p>
                 </div>
               </div>
@@ -372,11 +545,11 @@ export default function GamsFeaturesAndShowcase({
                 </div>
                 <div>
                   <h3 className="text-sm font-extrabold text-[#181B20]">
-                    Respaldo Normativo Multi-Categoría
+                    Sellado Criptográfico SHA-256 en Cada Sesión
                   </h3>
                   <p className="text-xs text-slate-600 mt-1 leading-relaxed">
-                    Equilibra los 6 segmentos tarifarios (Adulto, Adulto Mayor, Universitario, Colegial,
-                    Escolar y Discapacidad) preservando la tarifa ponderada de Bs. 2,6818.
+                    Cada simulación y acta de concertación genera una huella digital inmutable auditable por
+                    el GAM Sucre, operadores y Control Social.
                   </p>
                 </div>
               </div>
@@ -441,7 +614,7 @@ export default function GamsFeaturesAndShowcase({
               </div>
               <h3 className="text-base font-extrabold text-[#181B20] mb-2">Transparencia Total</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Cada fórmula del costo regulatorio (Bs. 18.761,03/mes) queda expuesta para auditoría técnica y control ciudadano.
+                Cada fórmula de la arquitectura COV queda documentada para auditoría técnica municipal y veeduría ciudadana verificable.
               </p>
             </div>
 
@@ -453,7 +626,7 @@ export default function GamsFeaturesAndShowcase({
               </div>
               <h3 className="text-base font-extrabold text-[#181B20] mb-2">Sostenibilidad de Flota</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Incluye depreciación de Bs. 1.653,00 y retorno WACC 11% (Bs. 1.818,30) para asegurar la reposición de unidades.
+                Evalúa mantenimiento de 52 ítems, depreciación y reposición ordenada para las 987 unidades del transporte urbano.
               </p>
             </div>
 
@@ -470,7 +643,7 @@ export default function GamsFeaturesAndShowcase({
               </div>
               <h3 className="text-base font-extrabold text-[#181B20] mb-2">Equidad Social</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Protege tarifas diferenciadas para escolares, colegiales, universitarios, adultos mayores y personas con discapacidad.
+                Respalda las 6 categorías diferenciadas de la R.M. 048/2026: Adulto, Adulto Mayor, Universitario, Colegial, Escolar y Discapacidad.
               </p>
             </div>
 
@@ -487,7 +660,7 @@ export default function GamsFeaturesAndShowcase({
               </div>
               <h3 className="text-base font-extrabold text-[#181B20] mb-2">Análisis de 32 Rutas</h3>
               <p className="text-xs text-slate-600 leading-relaxed">
-                Evaluación de rentabilidad por corredor sobre 82.475 km diarios y 265.569 viajes efectivos en el área urbana.
+                Seguimiento técnico por corredor urbano y auditoría con bitácora SHA-256 para respaldar decisiones del GAM Sucre.
               </p>
             </div>
           </div>
@@ -503,8 +676,8 @@ export default function GamsFeaturesAndShowcase({
                   Actores de la Mesa de Concertación Tarifaria
                 </h3>
               </div>
-              <span className="text-xs font-mono text-slate-500 bg-slate-100 px-3 py-1 rounded-full">
-                Gestión Municipal 2026-2031
+              <span className="text-xs font-mono text-slate-600 bg-slate-100 border border-slate-200 px-3 py-1 rounded-full">
+                Gestión Municipal 2026-2031 · {GAMS_STRUCTURAL_METRICS.resolutionCode}
               </span>
             </div>
 
@@ -512,7 +685,7 @@ export default function GamsFeaturesAndShowcase({
               {CONCERTATION_ACTORS.map((actor) => (
                 <div
                   key={actor.code}
-                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 hover:bg-white hover:shadow-md transition-all"
+                  className="rounded-xl border border-slate-200 bg-slate-50/70 p-4 hover:bg-white hover:shadow-md hover:border-slate-300 transition-all"
                 >
                   <div className="flex items-center gap-3 mb-3">
                     <div

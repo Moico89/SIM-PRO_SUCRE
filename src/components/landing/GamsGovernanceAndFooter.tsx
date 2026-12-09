@@ -349,8 +349,9 @@ export default function GamsGovernanceAndFooter({
                   </div>
                   <h3 className="text-lg font-extrabold mt-2">{selectedDoc.title}</h3>
                   <p className="text-xs sm:text-sm text-slate-300 mt-1.5 max-w-3xl leading-relaxed">
-                    {selectedDoc.summary} Todos los cálculos están respaldados en el módulo auditado del
-                    estudio Sucre v3.3 (987 unidades, 82.475 km/día, 265.569 pax/día) con trazabilidad de cambios.
+                    {selectedDoc.summary} Todos los parámetros técnicos se auditan dentro del simulador
+                    oficial del GAM Sucre (32 rutas urbanas, 987 unidades, planilla de 52 ítems) con
+                    trazabilidad criptográfica SHA-256 bajo la R.M. 048/2026.
                   </p>
                 </div>
                 <div className="flex items-center gap-2.5">
@@ -460,17 +461,17 @@ export default function GamsGovernanceAndFooter({
               </ul>
             </div>
 
-            {/* Parámetros Calibrados */}
+            {/* Escala Vigente R.M. 048/2026 */}
             <div className="md:col-span-2 space-y-3">
               <h4 className="text-xs font-extrabold text-white uppercase tracking-wider">
-                Estudio v3.3
+                R.M. 048/2026
               </h4>
               <ul className="space-y-2 text-xs text-slate-400 font-mono">
-                <li>Diésel: Bs. 17,95/l</li>
-                <li>Adulto Téc.: Bs. 3,44</li>
-                <li>Pond. Téc.: Bs. 2,6818</li>
-                <li>Flota: 987 uds / 32 rutas</li>
-                <li>Mant. v2: Bs. 2.840,17</li>
+                <li>Adulto: Bs. 4,00</li>
+                <li>Adulto Mayor: Bs. 3,00</li>
+                <li>Universitario: Bs. 2,00</li>
+                <li>Colegial: Bs. 1,50 · Esc.: Bs. 1,00</li>
+                <li>Discap. / &lt;5 años: Bs. 0,00</li>
               </ul>
             </div>
 
@@ -480,8 +481,8 @@ export default function GamsGovernanceAndFooter({
                 Consultas y Alertas Regulatorias
               </h4>
               <p className="text-xs text-slate-400 leading-relaxed">
-                Registre su correo institucional para recibir notificaciones de actualización del COV,
-                boletines de sensibilidad Diésel y actas de la Comisión Tarifaria.
+                Registre su correo institucional para recibir notificaciones de actualización metodológica COV,
+                resoluciones municipales R.M. 048/2026 y actas auditadas de la Comisión Tarifaria.
               </p>
 
               {subscriptionConfirmed ? (

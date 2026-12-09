@@ -100,6 +100,8 @@ if ($LASTEXITCODE -ne 0) {
   throw "Falló la compilación de TarifySetup.cs."
 }
 
+Copy-Item -Path (Join-Path $Root "desktop\Instalar-TarifyOS-GAMS.cmd") -Destination (Join-Path $ReleaseDir "Instalar-TarifyOS-GAMS.cmd") -Force
+
 Write-Host "==> 7. Verificación de tamaños (< 100 MB) y hashes SHA-256:"
 foreach ($artifact in @($PortableZip, $SetupExe)) {
   $fi = Get-Item $artifact

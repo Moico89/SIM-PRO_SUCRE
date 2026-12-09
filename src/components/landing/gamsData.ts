@@ -1,39 +1,58 @@
 export type NavSectionId = 'inicio' | 'consola' | 'modulos' | 'rbac' | 'normativa' | 'contacto';
 
-export type HeroScenarioId = 'tecnica' | 'social1' | 'social2' | 'vigente';
+export type OfficialTariffId =
+  | 'adulto'
+  | 'adulto-mayor'
+  | 'universitario'
+  | 'colegial'
+  | 'escolar'
+  | 'discapacidad';
 
-export interface HeroScenarioData {
-  id: HeroScenarioId;
+export interface OfficialTariffCategory {
+  id: OfficialTariffId;
   shortLabel: string;
-  badge: string;
-  adultFareBs: number;
-  weightedFareBs: number;
-  regulatoryCoveragePct: number;
-  monthlyRevenueBs: number;
-  ownerCashflowBs: number;
-  householdIncomeBs: number;
-  statusText: string;
-  accentClass: string;
+  label: string;
+  fareBs: number;
+  fareDisplay: string;
+  socialDiscountPct: number;
+  socialDiscountLabel: string;
+  protectionStatus: string;
+  legalBasis: string;
+  eligibilityNote: string;
+  accentTextClass: string;
   barColorClass: string;
+  badgeClass: string;
 }
 
-export interface CovCostItem {
+export interface SucreCorridorNode {
   id: string;
   label: string;
-  detail: string;
-  monthlyBs: number;
-  sharePct: number;
-  barColorClass: string;
-  badgeTextClass: string;
+  sectorTag: string;
+  cx: number;
+  cy: number;
+  labelX: number;
+  labelY: number;
+  labelAnchor: 'start' | 'middle' | 'end';
+  isPrimaryHub: boolean;
 }
 
-export interface DieselSensitivityPoint {
-  dieselPriceBs: number;
-  label: string;
-  regulatoryCostBs: number;
-  weightedFareBs: number;
-  adultTechnicalFareBs: number;
-  deltaAdultPct: string;
+export type CovPillarId =
+  | 'costos-variables'
+  | 'costos-fijos'
+  | 'mantenimiento-52'
+  | 'capital-depreciacion';
+
+export interface CovArchitecturePillar {
+  id: CovPillarId;
+  code: string;
+  shortTitle: string;
+  title: string;
+  tag: string;
+  accentHex: string;
+  badgeClass: string;
+  summary: string;
+  auditCriteria: readonly string[];
+  governanceOutput: string;
 }
 
 export interface ConcertationActor {
@@ -67,153 +86,223 @@ export interface TechnicalDocument {
   accentBadgeClass: string;
 }
 
-export const GAMS_BASELINE_METRICS = {
-  dieselSeedBs: 17.95,
-  adultTechnicalFareBs: 3.44,
-  weightedTechnicalFareBs: 2.6818,
-  fleetUnits: 987,
-  dailyDemandPax: 265569,
-  dailyNetworkKm: 82475,
+export const GAMS_STRUCTURAL_METRICS = {
+  resolutionCode: 'R.M. 048/2026',
   routesCount: 32,
-  ipkSystem: 3.22,
-  maintenanceMonthlyBs: 2840.17,
+  fleetUnits: 987,
   maintenanceItemsCount: 52,
-  regulatoryTotalBs: 18761.03,
-  opexCashBs: 15289.73,
-  capitalTotalBs: 3471.30,
+  tariffCategoriesCount: 6,
+  auditHashStandard: 'SHA-256',
 } as const;
 
-export const HERO_SCENARIOS: readonly HeroScenarioData[] = [
+export const OFFICIAL_TARIFF_CATEGORIES: readonly OfficialTariffCategory[] = [
   {
-    id: 'tecnica',
-    shortLabel: 'Técnica Bs. 3,44',
-    badge: 'EQUILIBRIO COV',
-    adultFareBs: 3.44,
-    weightedFareBs: 2.6818,
-    regulatoryCoveragePct: 100.0,
-    monthlyRevenueBs: 18761.08,
-    ownerCashflowBs: 1818.35,
-    householdIncomeBs: 5393.35,
-    statusText: 'Cobertura exacta de OPEX, depreciación y WACC 11%',
-    accentClass: 'text-[#E5A918]',
+    id: 'adulto',
+    shortLabel: 'Adulto',
+    label: 'Tarifa Adulto (General)',
+    fareBs: 4.0,
+    fareDisplay: 'Bs. 4,00',
+    socialDiscountPct: 0,
+    socialDiscountLabel: 'Tarifa Base Legal',
+    protectionStatus: 'Referencia Base R.M. 048/2026',
+    legalBasis: 'Resolución Municipal R.M. 048/2026 · Escala General Urbana',
+    eligibilityNote: 'Aplicable a pasajeros mayores de edad en las 32 rutas del transporte público urbano de Sucre.',
+    accentTextClass: 'text-[#E5A918]',
     barColorClass: 'bg-[#E5A918]',
+    badgeClass: 'bg-[#E5A918]/15 text-[#E5A918] border-[#E5A918]/40',
   },
   {
-    id: 'social1',
-    shortLabel: 'Social 1 Bs. 3,80',
-    badge: 'CONCERTACIÓN 1',
-    adultFareBs: 3.80,
-    weightedFareBs: 2.96,
-    regulatoryCoveragePct: 110.4,
-    monthlyRevenueBs: 20707.39,
-    ownerCashflowBs: 3764.66,
-    householdIncomeBs: 7339.66,
-    statusText: 'Margen de capitalización para renovación de flota',
-    accentClass: 'text-emerald-400',
+    id: 'adulto-mayor',
+    shortLabel: 'Adulto Mayor',
+    label: 'Tarifa Adulto Mayor',
+    fareBs: 3.0,
+    fareDisplay: 'Bs. 3,00',
+    socialDiscountPct: 25,
+    socialDiscountLabel: '25% Descuento Social',
+    protectionStatus: 'Protección Preferencial',
+    legalBasis: 'R.M. 048/2026 · Ley Nacional N.° 369 de las Personas Adultas Mayores',
+    eligibilityNote: 'Descuento legal del 25% respecto a la tarifa adulto para ciudadanos a partir de los 60 años.',
+    accentTextClass: 'text-amber-300',
+    barColorClass: 'bg-amber-400',
+    badgeClass: 'bg-amber-400/15 text-amber-300 border-amber-400/40',
+  },
+  {
+    id: 'universitario',
+    shortLabel: 'Universitario',
+    label: 'Tarifa Universitaria',
+    fareBs: 2.0,
+    fareDisplay: 'Bs. 2,00',
+    socialDiscountPct: 50,
+    socialDiscountLabel: '50% Descuento Social',
+    protectionStatus: 'Equidad Educación Superior',
+    legalBasis: 'R.M. 048/2026 · Tarifa Diferenciada Educación Superior',
+    eligibilityNote: 'Cobertura del 50% de protección social para estudiantes universitarios e institutos acreditados.',
+    accentTextClass: 'text-sky-300',
+    barColorClass: 'bg-sky-400',
+    badgeClass: 'bg-sky-400/15 text-sky-300 border-sky-400/40',
+  },
+  {
+    id: 'colegial',
+    shortLabel: 'Colegial',
+    label: 'Tarifa Colegial (Secundaria)',
+    fareBs: 1.5,
+    fareDisplay: 'Bs. 1,50',
+    socialDiscountPct: 62.5,
+    socialDiscountLabel: '62,5% Descuento Social',
+    protectionStatus: 'Protección Estudiantil',
+    legalBasis: 'R.M. 048/2026 · Educación Secundaria Regular',
+    eligibilityNote: 'Tarifa diferenciada para estudiantes de nivel secundario con acreditación escolar vigente.',
+    accentTextClass: 'text-[#E04438]',
+    barColorClass: 'bg-[#E04438]',
+    badgeClass: 'bg-[#E04438]/15 text-red-300 border-[#E04438]/40',
+  },
+  {
+    id: 'escolar',
+    shortLabel: 'Escolar',
+    label: 'Tarifa Escolar (Primaria)',
+    fareBs: 1.0,
+    fareDisplay: 'Bs. 1,00',
+    socialDiscountPct: 75,
+    socialDiscountLabel: '75% Descuento Social',
+    protectionStatus: 'Alta Protección Infantil',
+    legalBasis: 'R.M. 048/2026 · Educación Primaria Municipal',
+    eligibilityNote: 'Protección del 75% sobre la tarifa base para niños y niñas en etapa escolar primaria.',
+    accentTextClass: 'text-emerald-300',
+    barColorClass: 'bg-emerald-400',
+    badgeClass: 'bg-emerald-400/15 text-emerald-300 border-emerald-400/40',
+  },
+  {
+    id: 'discapacidad',
+    shortLabel: 'Discapacidad / <5',
+    label: 'Discapacidad y Menores de 5 Años',
+    fareBs: 0.0,
+    fareDisplay: 'Bs. 0,00',
+    socialDiscountPct: 100,
+    socialDiscountLabel: '100% Gratuito',
+    protectionStatus: 'Gratuidad Total Garantizada',
+    legalBasis: 'R.M. 048/2026 · Inclusión y Accesibilidad Universal',
+    eligibilityNote: 'Pasaje gratuito (Bs. 0,00) garantizado por normativa municipal para personas con discapacidad y menores de 5 años.',
+    accentTextClass: 'text-emerald-400',
     barColorClass: 'bg-emerald-500',
-  },
-  {
-    id: 'social2',
-    shortLabel: 'Social 2 Bs. 3,50',
-    badge: 'RECOMENDADO',
-    adultFareBs: 3.50,
-    weightedFareBs: 2.79,
-    regulatoryCoveragePct: 104.0,
-    monthlyRevenueBs: 19518.11,
-    ownerCashflowBs: 2575.38,
-    householdIncomeBs: 6150.38,
-    statusText: 'Equilibrio social ciudadano + sostenibilidad operativa',
-    accentClass: 'text-[#E04438]',
-    barColorClass: 'bg-[#E04438]',
-  },
-  {
-    id: 'vigente',
-    shortLabel: 'Vigente Bs. 4,50',
-    badge: 'TARIFA ACTUAL',
-    adultFareBs: 4.50,
-    weightedFareBs: 3.505,
-    regulatoryCoveragePct: 130.7,
-    monthlyRevenueBs: 24520.06,
-    ownerCashflowBs: 7577.33,
-    householdIncomeBs: 11152.33,
-    statusText: 'Referencia actual con excedente sobre costo técnico',
-    accentClass: 'text-slate-200',
-    barColorClass: 'bg-slate-400',
+    badgeClass: 'bg-emerald-500/20 text-emerald-300 border-emerald-400/50',
   },
 ];
 
-export const COV_COST_BREAKDOWN: readonly CovCostItem[] = [
+export const SUCRE_CORRIDOR_NODES: readonly SucreCorridorNode[] = [
   {
-    id: 'fuel',
-    label: 'Combustible Diésel',
-    detail: 'Bs. 17,95/l · 5,50 km/l (+15% ralentí)',
-    monthlyBs: 8154.14,
-    sharePct: 43.5,
-    barColorClass: 'bg-[#E04438]',
-    badgeTextClass: 'text-[#D32F2F]',
+    id: 'san-juanillo',
+    label: 'San Juanillo',
+    sectorTag: 'Norte',
+    cx: 62,
+    cy: 30,
+    labelX: 62,
+    labelY: 16,
+    labelAnchor: 'middle',
+    isPrimaryHub: false,
   },
   {
-    id: 'labor',
-    label: 'Laboral Conductor',
-    detail: 'Haber básico + cargas sociales 8,33%',
-    monthlyBs: 3575.00,
-    sharePct: 19.1,
-    barColorClass: 'bg-[#E5A918]',
-    badgeTextClass: 'text-amber-700',
+    id: 'mercado-campesino',
+    label: 'Mercado Campesino',
+    sectorTag: 'Este',
+    cx: 268,
+    cy: 32,
+    labelX: 268,
+    labelY: 18,
+    labelAnchor: 'middle',
+    isPrimaryHub: false,
   },
   {
-    id: 'capital',
-    label: 'Depreciación + WACC 11%',
-    detail: 'Reposición 120 meses + retorno capital',
-    monthlyBs: 3471.30,
-    sharePct: 18.5,
-    barColorClass: 'bg-[#1F2328]',
-    badgeTextClass: 'text-slate-800',
+    id: 'plaza-25',
+    label: 'Plaza 25 de Mayo',
+    sectorTag: 'Centro Histórico',
+    cx: 166,
+    cy: 64,
+    labelX: 166,
+    labelY: 88,
+    labelAnchor: 'middle',
+    isPrimaryHub: true,
   },
   {
-    id: 'maintenance',
-    label: 'Mantenimiento Auditado v2',
-    detail: 'Planilla 52 ítems Nissan Civilian',
-    monthlyBs: 2840.17,
-    sharePct: 15.1,
-    barColorClass: 'bg-slate-500',
-    badgeTextClass: 'text-slate-700',
-  },
-  {
-    id: 'other-fixed',
-    label: 'Otros Fijos & Seguros',
-    detail: 'SOAT, inspección, administración',
-    monthlyBs: 720.42,
-    sharePct: 3.8,
-    barColorClass: 'bg-slate-300',
-    badgeTextClass: 'text-slate-600',
+    id: 'el-rollo',
+    label: 'El Rollo',
+    sectorTag: 'Sur-Este',
+    cx: 292,
+    cy: 96,
+    labelX: 292,
+    labelY: 112,
+    labelAnchor: 'end',
+    isPrimaryHub: false,
   },
 ];
 
-export const DIESEL_SENSITIVITY_POINTS: readonly DieselSensitivityPoint[] = [
+export const COV_ARCHITECTURE_PILLARS: readonly CovArchitecturePillar[] = [
   {
-    dieselPriceBs: 17.95,
-    label: 'Semilla Oficial',
-    regulatoryCostBs: 18761.03,
-    weightedFareBs: 2.6818,
-    adultTechnicalFareBs: 3.44,
-    deltaAdultPct: 'Base 0,0%',
+    id: 'costos-variables',
+    code: 'COV-01',
+    shortTitle: 'Costos Variables',
+    title: 'Costos Variables de Operación',
+    tag: 'Proporcional al Kilometraje',
+    accentHex: '#E04438',
+    badgeClass: 'bg-red-50 text-[#D32F2F] border-red-200',
+    summary:
+      'Modela los insumos directamente dependientes del recorrido diario en las 32 rutas urbanas y la topografía de pendientes de Sucre.',
+    auditCriteria: [
+      'Consumo energético por kilómetro efectivo y factor de ralentí urbano.',
+      'Lubricantes, filtros de operación y desgaste de neumáticos según relieve.',
+      'Parámetros configurables dentro del simulador con respaldo documental.',
+    ],
+    governanceOutput: 'Alimenta el componente variable por kilómetro del núcleo Tarify OS COV.',
   },
   {
-    dieselPriceBs: 19.25,
-    label: 'Escenario Intermedio',
-    regulatoryCostBs: 19351.58,
-    weightedFareBs: 2.7662,
-    adultTechnicalFareBs: 3.55,
-    deltaAdultPct: '+3,2%',
+    id: 'costos-fijos',
+    code: 'COV-02',
+    shortTitle: 'Costos Fijos',
+    title: 'Costos Fijos y Laborales',
+    tag: 'Estructura Permanente',
+    accentHex: '#E5A918',
+    badgeClass: 'bg-amber-50 text-amber-800 border-amber-200',
+    summary:
+      'Integra las obligaciones laborales, sociales, administrativas y de aseguramiento exigidas por normativa para la operación regular.',
+    auditCriteria: [
+      'Remuneración de conducción y provisiones de beneficios sociales vigentes.',
+      'Seguros obligatorios (SOAT), inspección técnica vehicular y patentes.',
+      'Gastos administrativos y de control operativo de las 987 unidades.',
+    ],
+    governanceOutput: 'Establece el piso de sostenibilidad mensual independiente de la estacionalidad.',
   },
   {
-    dieselPriceBs: 20.57,
-    label: 'Tensión Diésel +14,6%',
-    regulatoryCostBs: 19951.22,
-    weightedFareBs: 2.8519,
-    adultTechnicalFareBs: 3.66,
-    deltaAdultPct: '+6,4%',
+    id: 'mantenimiento-52',
+    code: 'COV-03',
+    shortTitle: 'Planilla 52 Ítems',
+    title: 'Planilla Mantenimiento 52 Ítems',
+    tag: 'Auditoría Mecánica',
+    accentHex: '#1F2328',
+    badgeClass: 'bg-slate-100 text-[#1F2328] border-slate-300',
+    summary:
+      'Planilla técnica desagregada en 52 ítems auditables que separa intervenciones preventivas, correctivas y repuestos críticos de flota.',
+    auditCriteria: [
+      'Desglose itemizado de tren motriz, frenos, suspensión y sistema eléctrico.',
+      'Periodicidad de recambio validada en mesa técnica tripartita.',
+      'Verificación de precios de mercado local con trazabilidad histórica.',
+    ],
+    governanceOutput: 'Elimina estimaciones globales opacas mediante evidencia mecánica auditable.',
+  },
+  {
+    id: 'capital-depreciacion',
+    code: 'COV-04',
+    shortTitle: 'Capital y Flota',
+    title: 'Capital y Depreciación de Flota',
+    tag: 'Renovación Sostenible',
+    accentHex: '#047857',
+    badgeClass: 'bg-emerald-50 text-emerald-800 border-emerald-200',
+    summary:
+      'Cuantifica la reposición ordenada del parque automotor y el costo de oportunidad del capital invertido en el servicio público.',
+    auditCriteria: [
+      'Horizonte de vida útil técnica y valor residual homologado de flota.',
+      'Reserva de depreciación destinada a renovación de unidades urbanas.',
+      'Retorno regulatorio sobre capital auditado bajo metodología municipal.',
+    ],
+    governanceOutput: 'Garantiza continuidad del servicio y modernización gradual del transporte.',
   },
 ];
 
@@ -222,28 +311,32 @@ export const CONCERTATION_ACTORS: readonly ConcertationActor[] = [
     code: 'GAMS',
     name: 'GAM Sucre',
     division: 'Secretaría de Movilidad Urbana',
-    roleDescription: 'Autoridad reguladora municipal encargada de la fiscalización tarifaria y cumplimiento de la R.M. 048/2026.',
+    roleDescription:
+      'Autoridad reguladora municipal encargada de la fiscalización tarifaria y cumplimiento estricto de la R.M. 048/2026.',
     accentBgClass: 'bg-[#D32F2F] text-white',
   },
   {
     code: 'STU',
     name: 'Sindicatos de Transporte',
     division: 'Operadores Urbanos Sucre',
-    roleDescription: 'Representación gremial de las 987 unidades en 32 rutas con validación de insumos y planilla Nissan Civilian.',
+    roleDescription:
+      'Representación gremial de las 987 unidades en 32 rutas urbanas con validación de insumos y planilla de 52 ítems.',
     accentBgClass: 'bg-[#1F2328] text-[#E5A918]',
   },
   {
     code: 'CS',
     name: 'Control Social / FEJUVE',
     division: 'Veeduría Ciudadana',
-    roleDescription: 'Garante de la asequibilidad tarifaria para los 265.569 pasajeros diarios y tarifas diferenciadas sociales.',
+    roleDescription:
+      'Garante de la transparencia metodológica y de las 6 categorías sociales establecidas en la R.M. 048/2026.',
     accentBgClass: 'bg-[#E5A918] text-[#181B20]',
   },
   {
-    code: 'ECO',
-    name: 'Consultoría Ecotraffic',
+    code: 'TEC',
+    name: 'Consultoría Técnica',
     division: 'Ingeniería & Econometría',
-    roleDescription: 'Soporte metodológico independiente, calibración del motor COV y auditoría técnica de sensibilidad.',
+    roleDescription:
+      'Soporte metodológico independiente, calibración estructural del motor COV y auditoría técnica de parámetros.',
     accentBgClass: 'bg-slate-700 text-white',
   },
 ];
@@ -259,10 +352,10 @@ export const RBAC_TIERS: readonly RbacTier[] = [
     isDark: false,
     actionType: 'login',
     capabilities: [
-      { text: 'Consulta de tarifa vigente vs técnica (Bs. 3,44)', included: true },
-      { text: 'Visualización de estructura COV (Bs. 18.761,03/mes)', included: true },
-      { text: 'Indicadores de red: 987 uds, 32 rutas, IPK 3,22', included: true },
-      { text: 'Edición de parámetros de flota o diésel', included: false },
+      { text: 'Consulta del Tarifario Oficial R.M. 048/2026 (6 categorías)', included: true },
+      { text: 'Visualización de la arquitectura metodológica COV (4 pilares)', included: true },
+      { text: 'Indicadores estructurales de red: 32 rutas y 987 unidades', included: true },
+      { text: 'Edición de parámetros internos del simulador', included: false },
       { text: 'Exportación oficial de actas administrativas', included: false },
     ],
   },
@@ -276,10 +369,10 @@ export const RBAC_TIERS: readonly RbacTier[] = [
     isDark: false,
     actionType: 'demo',
     capabilities: [
-      { text: 'Simulador COV en tiempo real (Diésel Bs. 17,95/l)', included: true },
-      { text: 'Comparativa Social 1 (Bs. 3,80) y Social 2 (Bs. 3,50)', included: true },
-      { text: 'Planilla de mantenimiento auditada (52 ítems)', included: true },
-      { text: 'Matriz de sensibilidad Diésel y demanda', included: true },
+      { text: 'Simulador econométrico COV en tiempo real multi-escenario', included: true },
+      { text: 'Auditoría interactiva de la planilla técnica de 52 ítems', included: true },
+      { text: 'Evaluación de equilibrio para las 6 categorías R.M. 048/2026', included: true },
+      { text: 'Análisis de sensibilidad paramétrica en entorno aislado', included: true },
       { text: 'Propuesta y registro de escenarios concertados', included: true },
     ],
   },
@@ -295,9 +388,9 @@ export const RBAC_TIERS: readonly RbacTier[] = [
     capabilities: [
       { text: 'Bloqueo normativo oficial de parámetros semilla', included: true },
       { text: 'Gestión de roles RBAC e instituciones acreditadas', included: true },
-      { text: 'Bitácora inmutable de auditoría con trazabilidad', included: true },
+      { text: 'Bitácora inmutable con sellado criptográfico SHA-256', included: true },
       { text: 'Exportación oficial PDF y Excel homologado', included: true },
-      { text: 'Auditoría integral por ruta y categoría social', included: true },
+      { text: 'Auditoría integral de las 32 rutas y 987 unidades', included: true },
     ],
   },
 ];
@@ -306,49 +399,53 @@ export const TECHNICAL_DOCUMENTS: readonly TechnicalDocument[] = [
   {
     id: 'rm-048',
     code: 'R.M. 048/2026',
-    category: 'Normativa',
-    dateLabel: 'Marco Vigente 2026',
-    title: 'Resolución Municipal R.M. 048/2026 y Gobernanza Tarifaria',
-    summary: 'Lineamientos institucionales del Gobierno Autónomo Municipal de Sucre para la revisión técnica transparente y participación del Control Social.',
-    metricHighlight: '987 Uds · 32 Rutas',
+    category: 'Normativa Vigente',
+    dateLabel: 'Marco Legal 2026',
+    title: 'Resolución Municipal R.M. 048/2026 y Escala Tarifaria Oficial',
+    summary:
+      'Fija la escala legal vigente en Sucre para las 6 categorías sociales (Adulto Bs. 4,00; Adulto Mayor Bs. 3,00; Universitario Bs. 2,00; Colegial Bs. 1,50; Escolar Bs. 1,00; Discapacidad y <5 años Bs. 0,00).',
+    metricHighlight: '6 Categorías · Bs. 4,00 → Bs. 0,00',
     accentBadgeClass: 'bg-[#D32F2F] text-white',
   },
   {
-    id: 'cov-structure',
-    code: 'COV-SUCRE-v3.3',
-    category: 'Econometría',
-    dateLabel: 'Calibración Oficial',
-    title: 'Estructura COV Calibrada: OPEX, Depreciación y WACC 11%',
-    summary: 'Desglose paramétrico que fija el Costo Regulatorio Total en Bs. 18.761,03/mes y determina la Tarifa Ponderada Técnica en Bs. 2,6818.',
-    metricHighlight: 'Bs. 18.761,03 / mes',
+    id: 'cov-methodology',
+    code: 'MET-COV-GAMS',
+    category: 'Metodología COV',
+    dateLabel: 'Estándar Econométrico',
+    title: 'Metodología Oficial de Costo de Operación Vehicular (COV)',
+    summary:
+      'Marco paramétrico de 4 pilares (Costos Variables, Costos Fijos, Mantenimiento 52 Ítems y Capital/Depreciación) auditable por la Comisión Tarifaria Municipal.',
+    metricHighlight: '4 Pilares Auditables',
     accentBadgeClass: 'bg-[#E5A918] text-[#181B20]',
   },
   {
     id: 'maint-52',
-    code: 'NISSAN-52-V2',
+    code: 'PLANILLA-52',
     category: 'Auditoría Flota',
-    dateLabel: 'Planilla Validada',
-    title: 'Auditoría Técnica de 52 Ítems — Flota Nissan Civilian',
-    summary: 'Validación física y presupuestaria de repuestos, lubricantes y mano de obra mecánica con techo auditado de Bs. 2.840,17/mes por unidad.',
-    metricHighlight: 'Bs. 2.840,17 / mes',
+    dateLabel: 'Estándar Técnico',
+    title: 'Planilla Técnica de Mantenimiento de 52 Ítems',
+    summary:
+      'Estructura desagregada de repuestos, lubricantes y mantenimiento preventivo/correctivo aplicada a las 987 unidades que operan en las 32 rutas urbanas de Sucre.',
+    metricHighlight: '52 Ítems · 987 Uds',
     accentBadgeClass: 'bg-[#1F2328] text-white',
   },
   {
-    id: 'sensitivity',
-    code: 'SENS-DIESEL',
-    category: 'Sensibilidad',
-    dateLabel: 'Prueba de Estrés',
-    title: 'Curva de Sensibilidad ante Variación del Diésel Oil',
-    summary: 'Evaluación del impacto directo sobre la tarifa técnica adulto desde la semilla Bs. 17,95/l (Bs. 3,44) hasta escenarios de Bs. 20,57/l (Bs. 3,66).',
-    metricHighlight: 'Bs. 17,95 → Bs. 20,57/l',
-    accentBadgeClass: 'bg-slate-700 text-white',
+    id: 'audit-sha256',
+    code: 'AUDIT-SHA256',
+    category: 'Trazabilidad',
+    dateLabel: 'Integridad Digital',
+    title: 'Bitácora Inmutable y Sellado Criptográfico SHA-256',
+    summary:
+      'Protocolo de auditoría que registra cada sesión de modelación, usuario RBAC y acta exportada mediante huella digital criptográfica verificable.',
+    metricHighlight: 'Sellado SHA-256',
+    accentBadgeClass: 'bg-emerald-700 text-white',
   },
 ];
 
 export const NAV_LINKS: readonly { id: NavSectionId; label: string; href: string }[] = [
   { id: 'inicio', label: 'Inicio', href: '#inicio' },
-  { id: 'consola', label: 'Consola COV', href: '#consola' },
-  { id: 'modulos', label: 'Módulos', href: '#modulos' },
+  { id: 'consola', label: 'Arquitectura COV', href: '#consola' },
+  { id: 'modulos', label: 'Mesa Tripartita', href: '#modulos' },
   { id: 'rbac', label: 'Niveles RBAC', href: '#rbac' },
   { id: 'normativa', label: 'Normativa', href: '#normativa' },
   { id: 'contacto', label: 'Contacto', href: '#contacto' },
