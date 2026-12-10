@@ -60,65 +60,75 @@ export default function GamsHero({ onOpenLogin, onOpenSimulator }: GamsHeroProps
               </h1>
 
               <p className="text-sm sm:text-base text-slate-300 leading-relaxed max-w-xl mx-auto lg:mx-0">
-                Plataforma econométrica oficial para la auditoría del Costo de Operación Vehicular (COV),
-                seguimiento de las{' '}
+                Plataforma econométrica oficial para el cálculo del{' '}
                 <strong className="text-white font-semibold">
-                  {GAMS_STRUCTURAL_METRICS.routesCount} rutas urbanas
-                </strong>{' '}
-                y{' '}
-                <strong className="text-white font-semibold">
-                  {GAMS_STRUCTURAL_METRICS.fleetUnits} unidades
-                </strong>{' '}
-                bajo el marco legal vigente{' '}
-                <strong className="text-[#E5A918] font-mono">
-                  {GAMS_STRUCTURAL_METRICS.resolutionCode}
-                </strong>{' '}
-                con planilla técnica de{' '}
-                <strong className="text-white font-semibold">
-                  {GAMS_STRUCTURAL_METRICS.maintenanceItemsCount} ítems
-                </strong>{' '}
-                y respaldo inmutable{' '}
+                  Costo de Operación Vehicular (COV)
+                </strong>
+                , simulación en vivo de escenarios tarifarios, gestión técnica de flota y mantenimiento,
+                emisión de reportes ejecutivos PDF/Excel y auditoría institucional con control{' '}
+                <strong className="text-[#E5A918] font-mono">RBAC</strong> y respaldo{' '}
                 <strong className="text-emerald-400 font-mono">
                   {GAMS_STRUCTURAL_METRICS.auditHashStandard}
                 </strong>
                 .
               </p>
 
-              {/* Indicadores Estructurales Permanentes */}
-              <div className="grid grid-cols-3 gap-3 max-w-lg mx-auto lg:mx-0 pt-1">
-                <div className="rounded-xl bg-[#1C2027]/90 border border-white/10 px-3 py-2.5 text-left">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Tarifa Adulto
+              {/* 3 Capacidades Principales de la Plataforma */}
+              <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 max-w-xl mx-auto lg:mx-0 pt-1">
+                <div className="rounded-xl bg-[#1C2027]/90 border border-white/10 hover:border-[#E5A918]/40 px-3.5 py-3 text-left transition-colors">
+                  <div className="w-7 h-7 rounded-lg bg-[#E5A918]/15 border border-[#E5A918]/30 text-[#E5A918] flex items-center justify-center mb-2">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        d="M9 19v-6a2 2 0 00-2-2H5a2 2 0 00-2 2v6a2 2 0 002 2h2a2 2 0 002-2zm0 0V9a2 2 0 012-2h2a2 2 0 012 2v10m-6 0a2 2 0 002 2h2a2 2 0 002-2m0 0V5a2 2 0 012-2h2a2 2 0 012 2v14a2 2 0 01-2 2h-2a2 2 0 01-2-2z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                    </svg>
                   </div>
-                  <div className="text-base sm:text-lg font-extrabold font-mono text-[#E5A918] mt-0.5">
-                    Bs. 4,00
+                  <div className="text-xs font-extrabold text-white leading-snug">
+                    Motor Econométrico COV
                   </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
-                    {GAMS_STRUCTURAL_METRICS.resolutionCode}
-                  </div>
-                </div>
-
-                <div className="rounded-xl bg-[#1C2027]/90 border border-white/10 px-3 py-2.5 text-left">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Red Urbana
-                  </div>
-                  <div className="text-base sm:text-lg font-extrabold font-mono text-white mt-0.5">
-                    {GAMS_STRUCTURAL_METRICS.routesCount} Rutas
-                  </div>
-                  <div className="text-[10px] text-slate-400 font-mono">
-                    {GAMS_STRUCTURAL_METRICS.fleetUnits} unidades
+                  <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    Cálculo de costos y equilibrio tarifario
                   </div>
                 </div>
 
-                <div className="rounded-xl bg-[#1C2027]/90 border border-white/10 px-3 py-2.5 text-left">
-                  <div className="text-[10px] uppercase tracking-wider text-slate-400 font-semibold">
-                    Auditoría COV
+                <div className="rounded-xl bg-[#1C2027]/90 border border-white/10 hover:border-[#E04438]/40 px-3.5 py-3 text-left transition-colors">
+                  <div className="w-7 h-7 rounded-lg bg-[#E04438]/15 border border-[#E04438]/30 text-[#E04438] flex items-center justify-center mb-2">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        d="M9 17v-2m3 2v-4m3 4v-6m2 10H7a2 2 0 01-2-2V5a2 2 0 012-2h5.586a1 1 0 01.707.293l5.414 5.414a1 1 0 01.293.707V19a2 2 0 01-2 2z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                    </svg>
                   </div>
-                  <div className="text-base sm:text-lg font-extrabold font-mono text-[#E04438] mt-0.5">
-                    {GAMS_STRUCTURAL_METRICS.maintenanceItemsCount} Ítems
+                  <div className="text-xs font-extrabold text-white leading-snug">
+                    Escenarios &amp; Reportes
                   </div>
-                  <div className="text-[10px] text-emerald-400 font-mono">
-                    {GAMS_STRUCTURAL_METRICS.auditHashStandard}
+                  <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    Simulación en vivo, PDF y Excel
+                  </div>
+                </div>
+
+                <div className="rounded-xl bg-[#1C2027]/90 border border-white/10 hover:border-emerald-400/40 px-3.5 py-3 text-left transition-colors">
+                  <div className="w-7 h-7 rounded-lg bg-emerald-500/15 border border-emerald-400/30 text-emerald-400 flex items-center justify-center mb-2">
+                    <svg className="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path
+                        d="M9 12l2 2 4-4m5.618-4.016A11.955 11.955 0 0112 2.944a11.955 11.955 0 01-8.618 3.04A12.02 12.02 0 003 9c0 5.591 3.824 10.29 9 11.622 5.176-1.332 9-6.03 9-11.622 0-1.042-.133-2.052-.382-3.016z"
+                        strokeLinecap="round"
+                        strokeLinejoin="round"
+                        strokeWidth="2"
+                      />
+                    </svg>
+                  </div>
+                  <div className="text-xs font-extrabold text-white leading-snug">
+                    Gobernanza &amp; Auditoría
+                  </div>
+                  <div className="text-[11px] text-slate-400 mt-0.5 leading-snug">
+                    Control RBAC y bitácora SHA-256
                   </div>
                 </div>
               </div>
@@ -315,7 +325,7 @@ export default function GamsHero({ onOpenLogin, onOpenSimulator }: GamsHeroProps
                       Red de Corredores Urbanos · Sucre
                     </span>
                     <span className="text-[#E5A918]">
-                      {GAMS_STRUCTURAL_METRICS.routesCount} Rutas · {GAMS_STRUCTURAL_METRICS.fleetUnits} Unidades
+                      Red Municipal · Ciudad Blanca
                     </span>
                   </div>
 

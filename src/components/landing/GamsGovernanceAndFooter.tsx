@@ -470,7 +470,7 @@ export default function GamsGovernanceAndFooter({
                 <li>Adulto: Bs. 4,00</li>
                 <li>Adulto Mayor: Bs. 3,00</li>
                 <li>Universitario: Bs. 2,00</li>
-                <li>Colegial: Bs. 1,50 · Esc.: Bs. 1,00</li>
+                <li>Colegial: Bs. 1,00 · Esc.: Bs. 1,00</li>
                 <li>Discap. / &lt;5 años: Bs. 0,00</li>
               </ul>
             </div>

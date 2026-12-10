@@ -311,3 +311,12 @@
 - **Instalador GAMS Anti-Bloqueo AV ([TarifySetup.cs](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/desktop/TarifySetup.cs), [Instalar-TarifyOS-GAMS.cmd](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/desktop/Instalar-TarifyOS-GAMS.cmd), [build-gams-package.ps1](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/scripts/build-gams-package.ps1))**:
   - Ruta por defecto cambiada a `C:\TarifyOS-GAMS` + instalador 1-clic `release/Instalar-TarifyOS-GAMS.cmd` usando `powershell.exe` firmado por Microsoft para evitar falsos positivos de escudo anti-ransomware en `AppData\Local`.
   - Entregables actualizados (< 43 MB): `Tarify-OS-GAMS-Portable.zip` (**42,73 MB**, `SHA256: DC65C0F1...1EB11`), `Tarify-OS-GAMS-Setup.exe` (**42,75 MB**, `SHA256: 6F3A15FD...9468E`), `Instalar-TarifyOS-GAMS.cmd`.
+
+## 42. Corrección R.M. 048/2026 (Bs. 4/3/2/1/1/0) + Rediseño Visual GAMS del Simulador (`DashboardView`)
+- **Landing Page ([gamsData.ts](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/landing/gamsData.ts), [GamsHero.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/landing/GamsHero.tsx), [GamsGovernanceAndFooter.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/landing/GamsGovernanceAndFooter.tsx))**:
+  - Bloque izquierdo del Hero orientado 100% a capacidades funcionales de la plataforma (cero cifras volátiles).
+  - Corregida tarifa **Colegial (Secundaria)** de Bs. 1,50 → **Bs. 1,00** (`75% Descuento Social`, escala legal exacta `4 / 3 / 2 / 1 / 1 / 0` según R.M. 048/2026; `BAD_TARIFF=0`).
+- **Simulador & Cálculo Econométrico ([DashboardView.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/DashboardView.tsx))**:
+  - Rediseño institucional GAMS con **Cabecera Dual** (Nivel 1 blanco con `/logo_gams.png`, estado Realtime, identidad RBAC y botón `Cerrar Sesión` en una sola línea; Nivel 2 barra carbón `#1F2328` con borde `#E04438` agrupando navegación `SuperAdmin`/`Flota`/`Mantenimiento` y exportaciones `Reporte PDF`/`Excel .xlsx` sin saltos de línea).
+  - Tarjeta `Mesa de Concertación` con acento tricolor GAMS, escenario activo en Rojo Coral `#D32F2F`, 6 tarjetas KPI visuales con `border-t-2` e íconos SVG, banner de Diagnóstico Técnico con barra gráfica de cobertura COV y pestañas tipo pill.
+  - Verificación: `EMPTY_CATCH=0`, `ANY_COUNT=0`, `SERVICE_ROLE_COUNT=0`, `npx tsc --noEmit` exit `0`, `calibration.ts` PASS (`3.4431 / 2.6818 / 18761.03`), `npm run build` exit `0`, paquetes actualizados en `release/` (`42,74 MB` ZIP / `42,76 MB` Setup EXE).
