@@ -320,3 +320,22 @@
   - Rediseño institucional GAMS con **Cabecera Dual** (Nivel 1 blanco con `/logo_gams.png`, estado Realtime, identidad RBAC y botón `Cerrar Sesión` en una sola línea; Nivel 2 barra carbón `#1F2328` con borde `#E04438` agrupando navegación `SuperAdmin`/`Flota`/`Mantenimiento` y exportaciones `Reporte PDF`/`Excel .xlsx` sin saltos de línea).
   - Tarjeta `Mesa de Concertación` con acento tricolor GAMS, escenario activo en Rojo Coral `#D32F2F`, 6 tarjetas KPI visuales con `border-t-2` e íconos SVG, banner de Diagnóstico Técnico con barra gráfica de cobertura COV y pestañas tipo pill.
   - Verificación: `EMPTY_CATCH=0`, `ANY_COUNT=0`, `SERVICE_ROLE_COUNT=0`, `npx tsc --noEmit` exit `0`, `calibration.ts` PASS (`3.4431 / 2.6818 / 18761.03`), `npm run build` exit `0`, paquetes actualizados en `release/` (`42,74 MB` ZIP / `42,76 MB` Setup EXE).
+
+## 43. Status Operativo Consolidado (10/12/2026 — Release v3.3 GAMS)
+- **Estado de Repositorio & Despliegue Web**:
+  - Rama `main` sincronizada al 100% con `origin/main` en commit `ddaeafa` (`0` commits pendientes).
+  - Producción Vercel (`https://sim-pro-sucre.vercel.app`) operativa con `NEXT_PUBLIC_SITE_URL`, `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY` y `GEMINI_API_KEY`.
+- **Autenticación Supabase (`zbbmqqlrekbxbqyrsgpk`)**:
+  - `Site URL` fijado en `https://sim-pro-sucre.vercel.app` y `Redirect URLs` autorizando `/auth/callback` (`/**`).
+  - `Confirm email` desactivado (`mailer_autoconfirm: true`, verificado en `/auth/v1/settings`) para acceso inmediato sin bloqueo de cuota SMTP gratuita, preservando aislamiento Zero-Trust (`registerUser` asigna estrictamente `observador_publico` en servidor) y ruta [route.ts](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/app/auth/callback/route.ts) lista para futura reactivación con Custom SMTP.
+- **Identidad Institucional GAMS (Web + Simulador)**:
+  - Portada alineada a `sucre.bo` y [logo_gams.png](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/public/logo_gams.png) (*SUCRE renace · Gestión 2026-2031*): bloque izquierdo 100% funcional sin datos variables (`VOLATILE=0`), tablero oficial vigente **R.M. 048/2026** (`Bs. 4,00 / 3,00 / 2,00 / 1,00 / 1,00 / 0,00`, `BAD_TARIFF=0`), mapa SVG animado de corredores y arquitectura COV interactiva.
+  - Simulador ([DashboardView.tsx](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/components/DashboardView.tsx)) con cabecera dual institucional (franja blanca + barra carbón `#1F2328` con acento `#E04438`), KPIs visuales, barra gráfica de cobertura y pestañas tipo pill.
+- **Entrega Offline Autónoma para GAMS ([release](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/release))**:
+  - [Instalar-TarifyOS-GAMS.cmd](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/release/Instalar-TarifyOS-GAMS.cmd): instalador 1-clic con PowerShell firmado en `C:\TarifyOS-GAMS` (evita falsos positivos anti-ransomware en `AppData\Local`).
+  - [Tarify-OS-GAMS-Portable.zip](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/release/Tarify-OS-GAMS-Portable.zip): **42,74 MB** (`SHA256: 5B81F7A802EBC617A0F689AB622A45F6C95E7D0667CDA197496FA98B6BF926D0`, `ENV_FILES_IN_ZIP=0`).
+  - [Tarify-OS-GAMS-Setup.exe](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/release/Tarify-OS-GAMS-Setup.exe): **42,76 MB** (`SHA256: 3450F586CB6CB6C5C082B7D1D0DFDB34975777F5C9FA5C3B644709F1826C80AE`, manifiesto `asInvoker`, destino `C:\TarifyOS-GAMS`).
+  - Persistencia local atómica en `%APPDATA%\TarifyOS-GAMS\data\` (`scrypt` + bitácora encadenada `SHA-256`).
+- **Calibración & Calidad Técnica Verificadas**:
+  - Motor tarifario intacto (`src/lib/engine/modules/*`): semilla Diésel **Bs. 17,95/l** → Tarifa Adulto Técnica **Bs. 3,4431**, Ponderada **Bs. 2,6818**, OPEX **Bs. 15.289,73**, Costo Regulatorio **Bs. 18.761,03/mes**, Mantenimiento **Bs. 2.840,17/mes** ([calibration.ts](file:///c:/Files%20ECOTRAFFIC%20A8/SIM-PRO_TARIFA/src/lib/engine/__tests__/calibration.ts) PASS).
+  - Controles de calidad: `EMPTY_CATCH=0`, `ANY_COUNT=0`, `SERVICE_ROLE_COUNT=0`, `npx tsc --noEmit` exit `0`, `npm run build` exit `0`.
