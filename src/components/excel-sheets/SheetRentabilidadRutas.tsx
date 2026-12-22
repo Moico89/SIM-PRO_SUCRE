@@ -45,7 +45,7 @@ const SheetRentabilidadRutas: React.FC<SheetRentabilidadRutasProps> = ({
             Conciliación de red (Factor: 1,0050) bajo el escenario activo: <strong>{activeScenarioLabel}</strong>
             {fuels.length > 0 && (
               <span className="ml-2 font-mono text-blue-700 font-semibold">
-                · Banda combustible/ud/mes: Bs. {fmt(minFuel, 0)} – Bs. {fmt(maxFuel, 0)}
+                · Banda combustible/ud/mes: Bs. {fmt(minFuel, 2)} – Bs. {fmt(maxFuel, 2)}
               </span>
             )}
           </p>
@@ -79,19 +79,19 @@ const SheetRentabilidadRutas: React.FC<SheetRentabilidadRutasProps> = ({
                 <td className="p-2.5 text-slate-400 font-mono">{r.id}</td>
                 <td className="p-2.5 font-semibold text-slate-700">{r.union}</td>
                 <td className="p-2.5 font-bold text-slate-900">{r.line}</td>
-                <td className="p-2.5 text-right font-mono">{fmt(r.distance, 1)}</td>
-                <td className="p-2.5 text-right font-mono">{fmt(r.fleet, 1)}</td>
-                <td className="p-2.5 text-right font-mono">{fmt(r.kmMes, 0)}</td>
+                <td className="p-2.5 text-right font-mono">{fmt(r.distance, 2)}</td>
+                <td className="p-2.5 text-right font-mono">{fmt(r.fleet, 2)}</td>
+                <td className="p-2.5 text-right font-mono">{fmt(r.kmMes, 2)}</td>
                 <td className="p-2.5 text-right font-mono text-blue-700 font-semibold">
-                  {typeof r.routeFuel === 'number' ? `Bs. ${fmt(r.routeFuel, 0)}` : '—'}
+                  {typeof r.routeFuel === 'number' ? `Bs. ${fmt(r.routeFuel, 2)}` : '—'}
                 </td>
                 <td className="p-2.5 text-right font-mono">{fmt(r.paxMes, 0)}</td>
-                <td className="p-2.5 text-right font-mono">Bs. {fmt(r.routeRev, 0)}</td>
-                <td className="p-2.5 text-right font-mono">Bs. {fmt(r.routeReg, 0)}</td>
+                <td className="p-2.5 text-right font-mono">Bs. {fmt(r.routeRev, 2)}</td>
+                <td className="p-2.5 text-right font-mono">Bs. {fmt(r.routeReg, 2)}</td>
                 <td className={`p-2.5 text-right font-mono font-bold ${
                   r.routeProfit >= 0 ? 'text-emerald-700' : 'text-rose-700'
                 }`}>
-                  Bs. {fmt(r.routeProfit, 0)}
+                  Bs. {fmt(r.routeProfit, 2)}
                 </td>
                 <td className="p-2.5 text-center">
                   <span className={`text-[10px] px-2 py-0.5 rounded font-bold ${

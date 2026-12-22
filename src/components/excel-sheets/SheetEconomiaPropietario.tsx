@@ -2,6 +2,7 @@
 
 import React, { useMemo } from 'react';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
+import { formatBs, formatNum } from '@/lib/format';
 import type { FuelCode, SystemParameters } from '@/types/database';
 
 interface SheetEconomiaPropietarioProps {
@@ -143,20 +144,20 @@ export default function SheetEconomiaPropietario({ params, activeFuelType }: She
       buildColumn(
         {
           key: 'vigente',
-          label: 'Tarifa Vigente (Obs.)',
-          sublabel: 'Adulto Bs. 4,50',
-          badge: 'HISTÓRICO',
-          badgeColor: 'bg-slate-100 text-slate-700',
+          label: 'Tarifa Vigente (D.M. 048/2026)',
+          sublabel: 'Adulto Bs. 4,00 (4/3/2/1/1/0)',
+          badge: 'VIGENTE D.M.',
+          badgeColor: 'bg-red-100 text-[#D32F2F]',
           isRecommend: false,
         },
         baseOut,
-        baseOut.currentWeightedFare
+        3.0400
       ),
       buildColumn(
         {
           key: 'tecnica',
           label: 'Tarifa Técnica (Eq.)',
-          sublabel: `Adulto Bs. ${baseOut.technicalAdultFare.toFixed(2).replace('.', ',')}`,
+          sublabel: `Adulto ${formatBs(baseOut.technicalAdultFare, 2)}`,
           badge: 'EQUILIBRIO',
           badgeColor: 'bg-blue-100 text-blue-800',
           isRecommend: false,
@@ -186,7 +187,7 @@ export default function SheetEconomiaPropietario({ params, activeFuelType }: She
           isRecommend: false,
         },
         stressOut,
-        stressOut.currentWeightedFare
+        3.0400
       ),
     ];
   }, [params, activeFuelType]);
@@ -199,23 +200,23 @@ export default function SheetEconomiaPropietario({ params, activeFuelType }: She
     isHighlight?: boolean;
     format: (v: number) => string;
   }> = [
-    { title: 'Tarifa ponderada de pasaje (Bs/viaje)', field: 'fareWeighted', format: (v: number) => `Bs. ${v.toFixed(4)}` },
-    { title: 'Kilómetros recorridos por unidad/mes', field: 'kmMes', format: (v: number) => `${v.toFixed(2)} km` },
-    { title: 'Pasajeros transportados por unidad/mes', field: 'paxMes', format: (v: number) => `${Math.round(v).toLocaleString('es-BO')} pax` },
-    { title: 'RECAUDACIÓN BRUTA MENSUAL', field: 'grossRev', isBold: true, format: (v: number) => `Bs. ${v.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` },
-    { title: 'Combustible efectivo (Bs/mes)', field: 'fuel', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Mantenimiento auditado v2 (Bs/mes)', field: 'maint', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Remuneración laboral chofer + aguinaldo (Bs/mes)', field: 'labor', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Otros costos fijos en efectivo (Bs/mes)', field: 'admin', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'TOTAL OPEX EFECTIVO EN CAJA (Bs/mes)', field: 'opex', isBold: true, isOpex: true, format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Excedente operativo de caja (Bs/mes)', field: 'cashSurplus', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Servicio de deuda individual (Bs/mes)', field: 'debt', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Caja después de deuda (Bs/mes)', field: 'cashAfterDebt', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Reserva para reposición / Deprec. (Bs/mes)', field: 'deprec', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'CAJA LIBRE DESPUÉS DE RESERVA (Bs/mes)', field: 'freeCash', isBold: true, format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Retorno regulatorio al capital (11% WACC)', field: 'wacc', format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'UTILIDAD ECONÓMICA EXCEDENTE (Bs/mes)', field: 'economicProfit', isBold: true, isHighlight: true, format: (v: number) => `Bs. ${v.toFixed(2)}` },
-    { title: 'Remuneración por conducir (Sueldo Chofer)', field: 'driverSalary', format: (v: number) => `Bs. ${v.toFixed(2)}` }
+    { title: 'Tarifa ponderada de pasaje (Bs/viaje)', field: 'fareWeighted', format: (v: number) => formatBs(v, 4) },
+    { title: 'Kilómetros recorridos por unidad/mes', field: 'kmMes', format: (v: number) => `${formatNum(v, 2)} km` },
+    { title: 'Pasajeros transportados por unidad/mes', field: 'paxMes', format: (v: number) => `${formatNum(Math.round(v), 0)} pax` },
+    { title: 'RECAUDACIÓN BRUTA MENSUAL', field: 'grossRev', isBold: true, format: (v: number) => formatBs(v, 2) },
+    { title: 'Combustible efectivo (Bs/mes)', field: 'fuel', format: (v: number) => formatBs(v, 2) },
+    { title: 'Mantenimiento auditado v2 (Bs/mes)', field: 'maint', format: (v: number) => formatBs(v, 2) },
+    { title: 'Remuneración laboral chofer + aguinaldo (Bs/mes)', field: 'labor', format: (v: number) => formatBs(v, 2) },
+    { title: 'Otros costos fijos en efectivo (Bs/mes)', field: 'admin', format: (v: number) => formatBs(v, 2) },
+    { title: 'TOTAL OPEX EFECTIVO EN CAJA (Bs/mes)', field: 'opex', isBold: true, isOpex: true, format: (v: number) => formatBs(v, 2) },
+    { title: 'Excedente operativo de caja (Bs/mes)', field: 'cashSurplus', format: (v: number) => formatBs(v, 2) },
+    { title: 'Servicio de deuda individual (Bs/mes)', field: 'debt', format: (v: number) => formatBs(v, 2) },
+    { title: 'Caja después de deuda (Bs/mes)', field: 'cashAfterDebt', format: (v: number) => formatBs(v, 2) },
+    { title: 'Reserva para reposición / Deprec. (Bs/mes)', field: 'deprec', format: (v: number) => formatBs(v, 2) },
+    { title: 'CAJA LIBRE DESPUÉS DE RESERVA (Bs/mes)', field: 'freeCash', isBold: true, format: (v: number) => formatBs(v, 2) },
+    { title: 'Retorno regulatorio al capital (11% WACC)', field: 'wacc', format: (v: number) => formatBs(v, 2) },
+    { title: 'UTILIDAD ECONÓMICA EXCEDENTE (Bs/mes)', field: 'economicProfit', isBold: true, isHighlight: true, format: (v: number) => formatBs(v, 2) },
+    { title: 'Remuneración por conducir (Sueldo Chofer)', field: 'driverSalary', format: (v: number) => formatBs(v, 2) }
   ];
 
   const socialHouseholdIncome = columns[2]?.householdIncome ?? 0;
@@ -240,10 +241,10 @@ export default function SheetEconomiaPropietario({ params, activeFuelType }: She
           <div className="flex items-center gap-3 bg-emerald-50 border border-emerald-200 p-3 rounded-xl text-right">
             <div>
               <div className="text-[10px] font-bold uppercase text-emerald-800">Ingreso Hogar Propuesta Social (Bs. 4,00)</div>
-              <div className="text-2xl font-black text-emerald-700">
-                Bs. {socialHouseholdIncome.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })} / mes
+              <div className="text-2xl font-black text-emerald-700 font-mono tabular-nums">
+                {formatBs(socialHouseholdIncome, 2)} / mes
               </div>
-              <div className="text-[10px] text-emerald-800 font-medium">Sueldo chofer + Retorno capital + Caja libre</div>
+              <div className="text-[10px] text-emerald-800 font-medium">Salario chofer + Retorno capital + Utilidad excedente</div>
             </div>
           </div>
         </div>
@@ -256,7 +257,7 @@ export default function SheetEconomiaPropietario({ params, activeFuelType }: She
             Cuadro de Doble Cuenta: Caja Familiar vs. Cuenta Regulatoria (Unidad / Mes)
           </h3>
           <span className="text-[11px] text-slate-500">
-            Calculado en vivo ({activeFuelType.name}: Bs. {params.fuel_price_bs_l.toFixed(2)}/{activeFuelType.unit})
+            Calculado en vivo ({activeFuelType.name}: {formatBs(params.fuel_price_bs_l, 2)}/{activeFuelType.unit})
           </span>
         </div>
 

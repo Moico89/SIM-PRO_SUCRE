@@ -272,7 +272,7 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
     ["GOBIERNO AUTÓNOMO MUNICIPAL DE SUCRE & ECOTRAFFIC — TARIFAS POR CATEGORÍA SOCIAL"],
     ["Distribución de Demanda, Tarifas Vigentes, Tarifas Técnicas Equivalentes y Propuesta Activa"],
     [],
-    ["Categoría Social", "% Demanda", "Viajes / Día", "Tarifa Vigente (Bs)", "Tarifa Técnica Equiv. (Bs)", "Tarifa Escenario Activo (Bs)", "Recaudación Mensual Estimada (Bs)"],
+    ["Categoría Social", "% Demanda", "Viajes / Día", "Vigente D.M. 048/2026 (Bs)", "Tarifa Técnica Equiv. (Bs)", "Tarifa Escenario Activo (Bs)", "Recaudación Mensual Estimada (Bs)"],
     ...fares.map(f => {
       let catFare = f.fare_social_2_bs;
       if (activeScenarioId === 'social1') catFare = f.fare_social_1_bs;
@@ -288,19 +288,31 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
         else if (f.name.includes('Discapacidad')) catFare = 0;
         else catFare = activeScenario.adultFare;
       }
+      const dmFare =
+        f.name.includes('Adultos mayores')
+          ? 3.0
+          : f.name.includes('Universitarios')
+          ? 2.0
+          : f.name.includes('Colegiales')
+          ? 1.0
+          : f.name.includes('Escolares')
+          ? 1.0
+          : f.name.includes('Discapacidad')
+          ? 0.0
+          : 4.0;
       const techEquiv = f.name.includes('Adultos') && !f.name.includes('mayores') ? technicalAdultFare : f.fare_technical_bs;
       return [
         f.name,
         f.demand_share,
         f.daily_trips,
-        f.fare_current_bs,
+        dmFare,
         Number(techEquiv.toFixed(4)),
         catFare,
         f.daily_trips * catFare * days
       ];
     }),
     [],
-    ["PROMEDIO PONDERADO:", 1.0, demandDay, currentWeighted, technicalWeighted, activeWeightedFare, monthlyRevenue]
+    ["PROMEDIO PONDERADO:", 1.0, demandDay, 3.04, technicalWeighted, activeWeightedFare, monthlyRevenue]
   ];
   const wsFares = XLSX.utils.aoa_to_sheet(faresSheetData);
   XLSX.utils.book_append_sheet(wb, wsFares, "TARIFAS_CATEGORIA");

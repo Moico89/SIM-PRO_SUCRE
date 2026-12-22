@@ -2,6 +2,7 @@
 
 import React from 'react';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
+import { formatNum } from '@/lib/format';
 import type { FareCategory, FuelCode, SystemParameters } from '@/types/database';
 import type { ScenarioConfig } from '@/types/scenario';
 
@@ -237,7 +238,7 @@ export default function ExecutivePriceReportModal({ isOpen, onClose, report }: E
           <td class="num">${fmtBs(s.adultFare)}</td>
           <td class="num">${fmtBs(s.revenueAfter)}</td>
           <td class="num">${fmtBs(s.regulatoryAfter)}</td>
-          <td class="num">${s.coveragePct.toFixed(1)}%</td>
+          <td class="num">${formatNum(s.coveragePct, 2)}%</td>
           <td class="num">${s.gapVsTechBs >= 0 ? '+' : ''}${fmtBs(s.gapVsTechBs)}</td>
           <td class="num">${fmtBs(s.householdIncomeAfter)}</td>
           <td><span class="badge ${s.status.toLowerCase()}">${s.status}</span></td>
@@ -289,7 +290,7 @@ export default function ExecutivePriceReportModal({ isOpen, onClose, report }: E
   <div class="grid">
     <div class="kpi"><div class="kpi-label">Precio Anterior (${report.fuelName})</div><div class="kpi-val">${fmtBs(report.oldPrice)} / ${report.fuelUnit}</div></div>
     <div class="kpi"><div class="kpi-label">Precio Modificado</div><div class="kpi-val">${fmtBs(report.newPrice)} / ${report.fuelUnit}</div></div>
-    <div class="kpi"><div class="kpi-label">Variación</div><div class="kpi-val">${isIncrease ? '+' : ''}${fmtBs(report.deltaAbs)} (${isIncrease ? '+' : ''}${report.deltaPct.toFixed(1)}%)</div></div>
+    <div class="kpi"><div class="kpi-label">Variación</div><div class="kpi-val">${isIncrease ? '+' : ''}${fmtBs(report.deltaAbs)} (${isIncrease ? '+' : ''}${formatNum(report.deltaPct, 2)}%)</div></div>
     <div class="kpi"><div class="kpi-label">Nueva Tarifa Técnica Adulto</div><div class="kpi-val">${fmtBs(report.after.adultTech)}</div></div>
   </div>
 
@@ -372,7 +373,7 @@ export default function ExecutivePriceReportModal({ isOpen, onClose, report }: E
               <p className="text-slate-800 font-semibold mt-0.5">{report.justification}</p>
             </div>
             <span className={`px-2.5 py-1 rounded-full text-[11px] font-black shrink-0 ${isIncrease ? 'bg-rose-100 text-rose-800' : 'bg-emerald-100 text-emerald-800'}`}>
-              {isIncrease ? 'INCREMENTO' : 'REDUCCIÓN'} {isIncrease ? '+' : ''}{report.deltaPct.toFixed(1)}%
+              {isIncrease ? 'INCREMENTO' : 'REDUCCIÓN'} {isIncrease ? '+' : ''}{formatNum(report.deltaPct, 2)}%
             </span>
           </div>
 
@@ -487,7 +488,7 @@ export default function ExecutivePriceReportModal({ isOpen, onClose, report }: E
                       <td className="py-2 px-3 text-right font-bold">{fmtBs(s.adultFare)}</td>
                       <td className="py-2 px-3 text-right">{fmtBs(s.revenueAfter)}</td>
                       <td className={`py-2 px-3 text-right font-bold ${s.coveragePct >= 100 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                        {s.coveragePct.toFixed(1)}%
+                        {formatNum(s.coveragePct, 2)}%
                       </td>
                       <td className={`py-2 px-3 text-right font-bold ${s.gapVsTechBs >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                         {s.gapVsTechBs >= 0 ? '+' : ''}{fmtBs(s.gapVsTechBs)}

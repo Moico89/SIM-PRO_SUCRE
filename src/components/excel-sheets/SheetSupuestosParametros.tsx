@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { formatBs, formatNum } from '@/lib/format';
 import type { SystemParameters } from '@/types/database';
 import {
   FIXED_COST_SUBCONCEPTS,
@@ -61,7 +62,7 @@ export default function SheetSupuestosParametros({ params }: SheetSupuestosParam
           <div className="flex items-center gap-3 bg-slate-50 border border-slate-200 p-3 rounded-xl">
             <div>
               <div className="text-[10px] font-bold uppercase text-slate-500">IPK de Red</div>
-              <div className="text-xl font-black text-blue-700">{ipk.toFixed(2)} pax/km</div>
+              <div className="text-xl font-black text-blue-700 font-mono">{formatNum(ipk, 4)} pax/km</div>
               <div className="text-[10px] text-slate-500">265.569 pax / 82.475 km</div>
             </div>
           </div>
@@ -156,27 +157,27 @@ export default function SheetSupuestosParametros({ params }: SheetSupuestosParam
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Vueltas medias por día por unidad:</span>
-              <span className="font-bold text-slate-900">{params.turns_day.toFixed(1)} vueltas / día</span>
+              <span className="font-bold text-slate-900">{formatNum(normalized.turns_day, 2)} vueltas / día</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Kilometraje medio por microbús / día:</span>
-              <span className="font-bold text-blue-700">{kmDiaUnidad.toFixed(2)} km / día</span>
+              <span className="font-bold text-blue-700">{formatNum(kmDiaUnidad, 2)} km / día</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Kilometraje mensual por microbús:</span>
-              <span className="font-bold text-blue-800">{kmMes.toFixed(2)} km / mes</span>
+              <span className="font-bold text-blue-800">{formatNum(kmMes, 2)} km / mes</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Pasajeros medios transportados por unidad / día:</span>
-              <span className="font-bold text-slate-900">{paxDiaUnidad.toFixed(1)} pax / día</span>
+              <span className="font-bold text-slate-900">{formatNum(paxDiaUnidad, 2)} pax / día</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Pasajeros mensuales transportados por unidad:</span>
-              <span className="font-bold text-slate-900">{paxMes.toFixed(1)} pax / mes</span>
+              <span className="font-bold text-slate-900">{formatNum(paxMes, 2)} pax / mes</span>
             </div>
             <div className="flex justify-between items-center py-1.5 bg-blue-50/50 px-2 rounded-lg">
               <span className="font-bold text-blue-900">Índice de Pasajeros por Kilómetro (IPK):</span>
-              <span className="font-black text-blue-950 text-sm">{ipk.toFixed(4)} pax / km</span>
+              <span className="font-black text-blue-950 text-sm">{formatNum(ipk, 4)} pax / km</span>
             </div>
           </div>
         </div>
@@ -191,44 +192,44 @@ export default function SheetSupuestosParametros({ params }: SheetSupuestosParam
           <div className="p-4 space-y-2.5 text-xs text-slate-700">
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Salario mensual conductor profesional:</span>
-              <span className="font-bold text-slate-900">Bs. {params.driver_salary_bs.toFixed(2)} / mes</span>
+              <span className="font-bold text-slate-900">{formatBs(normalized.driver_salary_bs, 2)} / mes</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Cargas sociales y aguinaldo (8,33%):</span>
-              <span className="font-bold text-slate-900">Bs. {(params.driver_salary_bs * params.labor_charges_factor).toFixed(2)} / mes</span>
+              <span className="font-bold text-slate-900">{formatBs(normalized.driver_salary_bs * normalized.labor_charges_factor, 2)} / mes</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Precio regulado del Diésel:</span>
-              <span className="font-bold text-amber-700">Bs. {params.fuel_price_bs_l.toFixed(2)} / litro</span>
+              <span className="font-bold text-amber-700">{formatBs(normalized.fuel_price_bs_l, 2)} / litro</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Rendimiento Diésel base:</span>
-              <span className="font-bold text-slate-900">{params.fuel_efficiency_km_l.toFixed(2)} km / litro</span>
+              <span className="font-bold text-slate-900">{formatNum(normalized.fuel_efficiency_km_l, 2)} km / litro</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Factor sobrecosto ralentí / congestión (+15%):</span>
-              <span className="font-bold text-slate-900">{(params.idle_congestion_factor * 100).toFixed(0)}% adicional</span>
+              <span className="font-bold text-slate-900">{formatNum(normalized.idle_congestion_factor * 100, 0)}% adicional</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Mantenimiento mensual auditado v2:</span>
-              <span className="font-bold text-emerald-700">Bs. {params.maintenance_monthly_bs.toFixed(2)} / mes</span>
+              <span className="font-bold text-emerald-700">{formatBs(normalized.maintenance_monthly_bs, 2)} / mes</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Valor de reposición vehicular a nuevo:</span>
-              <span className="font-bold text-slate-900">Bs. {params.vehicle_replacement_value_bs.toLocaleString('es-BO')}</span>
+              <span className="font-bold text-slate-900">{formatBs(normalized.vehicle_replacement_value_bs, 2)}</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
               <span className="font-medium text-slate-600">Vida útil regulatoria:</span>
-              <span className="font-bold text-slate-900">{params.vehicle_useful_life_months} meses (10 años)</span>
+              <span className="font-bold text-slate-900">{normalized.vehicle_useful_life_months} meses (10 años)</span>
             </div>
             <div className="flex justify-between items-center py-1.5 border-b border-slate-100">
-              <span className="font-medium text-slate-600">Depreciación / Reserva reposición mensual:</span>
-              <span className="font-bold text-slate-900">Bs. {(params.vehicle_replacement_value_bs / params.vehicle_useful_life_months).toFixed(2)} / mes</span>
+              <span className="font-medium text-slate-600">Depreciación lineal mensual:</span>
+              <span className="font-bold text-slate-900">{formatBs(normalized.vehicle_replacement_value_bs / normalized.vehicle_useful_life_months, 2)} / mes</span>
             </div>
             <div className="flex justify-between items-center py-1.5 bg-purple-50/50 px-2 rounded-lg">
               <span className="font-bold text-purple-900">Retorno Justo al Capital (WACC 11% anual):</span>
               <span className="font-black text-purple-950 text-sm">
-                Bs. {((params.vehicle_replacement_value_bs * params.capital_return_rate_annual) / 12).toFixed(2)} / mes
+                {formatBs((normalized.vehicle_replacement_value_bs * normalized.capital_return_rate_annual) / 12, 2)} / mes
               </span>
             </div>
           </div>
@@ -265,7 +266,7 @@ export default function SheetSupuestosParametros({ params }: SheetSupuestosParam
                   <tr key={item.key} className="hover:bg-slate-50">
                     <td className="py-2 px-3 font-semibold text-slate-900">{spec.label}</td>
                     <td className="py-2 px-3 text-right font-mono font-bold">
-                      {item.value.toFixed(item.value % 1 !== 0 ? 2 : 0)}
+                      {formatNum(item.value, item.value % 1 !== 0 ? 2 : 0)}
                     </td>
                     <td className="py-2 px-3 text-slate-500">{spec.unit}</td>
                     <td className="py-2 px-3 text-slate-700">{src.source_name}</td>

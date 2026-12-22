@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useMemo } from 'react';
+import { formatBs } from '@/lib/format';
 import maintenanceData from '@/data/maintenanceItems.json';
 
 interface SheetMantenimientoNissanProps {
@@ -173,19 +174,19 @@ export default function SheetMantenimientoNissan({ maintenanceMonthly }: SheetMa
                       {item.system}
                     </span>
                   </td>
-                  <td className="py-2 px-3 text-right">Bs. {item.suppliesCost.toFixed(2)}</td>
+                  <td className="py-2 px-3 text-right font-mono">{formatBs(item.suppliesCost, 2)}</td>
                   <td className="py-2 px-3 text-center font-medium">{item.quantity} {item.unit}</td>
-                  <td className="py-2 px-3 text-right text-slate-500">
-                    {item.laborCost > 0 ? `Bs. ${item.laborCost.toFixed(2)}` : 'Incluida'}
+                  <td className="py-2 px-3 text-right text-slate-500 font-mono">
+                    {item.laborCost > 0 ? formatBs(item.laborCost, 2) : 'Incluida'}
                   </td>
-                  <td className="py-2 px-3 text-right font-bold text-slate-900">
-                    Bs. {item.totalUnitCost.toFixed(2)}
+                  <td className="py-2 px-3 text-right font-bold text-slate-900 font-mono">
+                    {formatBs(item.totalUnitCost, 2)}
                   </td>
                   <td className="py-2 px-3 text-center text-slate-600">
                     {item.frequencyYears === 1 ? '1 año' : item.frequencyYears < 1 ? `${Math.round(item.frequencyYears * 12)} meses` : `${item.frequencyYears} años`}
                   </td>
-                  <td className="py-2 px-3 text-right font-black text-emerald-800 bg-emerald-50/30">
-                    Bs. {item.annualCost.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                  <td className="py-2 px-3 text-right font-black text-emerald-800 bg-emerald-50/30 font-mono">
+                    {formatBs(item.annualCost, 2)}
                   </td>
                   <td className="py-2 px-3 text-slate-500 text-[11px] max-w-xs truncate" title={item.observations}>
                     {item.observations || 'Estándar fabricante'}

@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { formatBs, formatNum } from '@/lib/format';
 import type { SystemParameters } from '@/types/database';
 import {
   FIXED_COST_SUBCONCEPTS,
@@ -63,6 +64,7 @@ export default function SheetCostosOperacionCov({
   const costPerKm = regulatoryTotal / kmMes;
   const techFareWeighted = regulatoryTotal / paxMes;
   const currentWeighted = 3.505;
+  void currentWeighted;
   const techAdultFare = techFareWeighted * (4.5 / currentWeighted);
 
   return (
@@ -89,8 +91,8 @@ export default function SheetCostosOperacionCov({
                 Bs. {regulatoryTotal.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
               </div>
               <div className="text-[10px] text-slate-500">
-                Bs. {costPerKm.toFixed(2)} / km | Tarifa Adulto Eq:{' '}
-                <strong className="text-[#D32F2F]">Bs. {techAdultFare.toFixed(2)}</strong>
+                {formatBs(costPerKm, 4)} / km | Tarifa Adulto Eq:{' '}
+                <strong className="text-[#D32F2F]">{formatBs(techAdultFare, 2)}</strong>
               </div>
             </div>
           </div>
@@ -105,7 +107,7 @@ export default function SheetCostosOperacionCov({
             Bs. {subtotalA.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {((subtotalA / regulatoryTotal) * 100).toFixed(1)}% del costo regulatorio total
+            {formatNum((subtotalA / regulatoryTotal) * 100, 2)}% del costo regulatorio total
           </div>
         </div>
 
@@ -115,7 +117,7 @@ export default function SheetCostosOperacionCov({
             Bs. {subtotalB.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            {((subtotalB / regulatoryTotal) * 100).toFixed(1)}% del costo regulatorio total
+            {formatNum((subtotalB / regulatoryTotal) * 100, 2)}% del costo regulatorio total
           </div>
         </div>
 
@@ -125,7 +127,7 @@ export default function SheetCostosOperacionCov({
             Bs. {opexTotal.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-emerald-700 font-semibold mt-1">
-            {((opexTotal / regulatoryTotal) * 100).toFixed(1)}% desembolsos operativos
+            {formatNum((opexTotal / regulatoryTotal) * 100, 2)}% desembolsos operativos
           </div>
         </div>
 
@@ -135,7 +137,7 @@ export default function SheetCostosOperacionCov({
             Bs. {subtotalC.toLocaleString('es-BO', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
           </div>
           <div className="text-[11px] text-slate-500 mt-1">
-            Deprec. (Bs. {depreciation.toFixed(0)}) + Res. (Bs. {replacementReserve.toFixed(0)}) + WACC (Bs. {wacc.toFixed(0)})
+            Deprec. ({formatBs(depreciation, 2)}) + Res. ({formatBs(replacementReserve, 2)}) + WACC ({formatBs(wacc, 2)})
           </div>
         </div>
       </div>
@@ -166,34 +168,34 @@ export default function SheetCostosOperacionCov({
                 <td colSpan={3} className="py-2 px-3 uppercase text-[11px]">
                   A. Costos Variables (Directamente dependientes del kilometraje)
                 </td>
-                <td className="py-2 px-3 text-right font-mono">Bs. {subtotalA.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right font-mono">Bs. {(subtotalA / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right font-mono">{((subtotalA / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right font-mono">{((subtotalA / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-mono">{formatBs(subtotalA, 2)}</td>
+                <td className="py-2 px-3 text-right font-mono">{formatBs(subtotalA / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right font-mono">{formatNum((subtotalA / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right font-mono">{formatNum((subtotalA / regulatoryTotal) * 100, 2)}%</td>
               </tr>
               <tr className="hover:bg-slate-50">
                 <td className="py-2 px-3 text-slate-500">Combustible</td>
                 <td className="py-2 px-3 font-semibold text-slate-900">
-                  Combustible (+{(normalized.idle_congestion_factor * 100).toFixed(0)}% factor congestión)
+                  Combustible (+{formatNum(normalized.idle_congestion_factor * 100, 0)}% factor congestión)
                 </td>
                 <td className="py-2 px-3 text-slate-500">
-                  Rendimiento {normalized.fuel_efficiency_km_l.toFixed(2)} km/l | Bs. {fuelPrice.toFixed(2)}/l
+                  Rendimiento {formatNum(normalized.fuel_efficiency_km_l, 2)} km/l | {formatBs(fuelPrice, 2)}/l
                 </td>
-                <td className="py-2 px-3 text-right font-medium font-mono">Bs. {fuelMonthly.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right text-slate-500 font-mono">Bs. {(fuelMonthly / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((fuelMonthly / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((fuelMonthly / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-medium font-mono">{formatBs(fuelMonthly, 2)}</td>
+                <td className="py-2 px-3 text-right text-slate-500 font-mono">{formatBs(fuelMonthly / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((fuelMonthly / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((fuelMonthly / regulatoryTotal) * 100, 2)}%</td>
               </tr>
               <tr className="hover:bg-slate-50">
                 <td className="py-2 px-3 text-slate-500">Mantenimiento</td>
                 <td className="py-2 px-3 font-semibold text-slate-900">
-                  Mantenimiento variable por km ({(normalized.maintenance_var_share * 100).toFixed(2)}%)
+                  Mantenimiento variable por km ({formatNum(normalized.maintenance_var_share * 100, 2)}%)
                 </td>
                 <td className="py-2 px-3 text-slate-500">Aceites, filtros, balatas, neumáticos</td>
-                <td className="py-2 px-3 text-right font-medium font-mono">Bs. {maintVarMonthly.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right text-slate-500 font-mono">Bs. {(maintVarMonthly / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((maintVarMonthly / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((maintVarMonthly / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-medium font-mono">{formatBs(maintVarMonthly, 2)}</td>
+                <td className="py-2 px-3 text-right text-slate-500 font-mono">{formatBs(maintVarMonthly / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((maintVarMonthly / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((maintVarMonthly / regulatoryTotal) * 100, 2)}%</td>
               </tr>
 
               {/* SECCIÓN B */}
@@ -201,41 +203,41 @@ export default function SheetCostosOperacionCov({
                 <td colSpan={3} className="py-2 px-3 uppercase text-[11px]">
                   B. Costos Fijos en Efectivo (Independientes del kilometraje)
                 </td>
-                <td className="py-2 px-3 text-right font-mono">Bs. {subtotalB.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right font-mono">Bs. {(subtotalB / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right font-mono">{((subtotalB / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right font-mono">{((subtotalB / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-mono">{formatBs(subtotalB, 2)}</td>
+                <td className="py-2 px-3 text-right font-mono">{formatBs(subtotalB / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right font-mono">{formatNum((subtotalB / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right font-mono">{formatNum((subtotalB / regulatoryTotal) * 100, 2)}%</td>
               </tr>
               <tr className="hover:bg-slate-50">
                 <td className="py-2 px-3 text-slate-500">Mantenimiento</td>
                 <td className="py-2 px-3 font-semibold text-slate-900">
-                  Mantenimiento fijo en el tiempo ({(normalized.maintenance_fixed_share * 100).toFixed(2)}%)
+                  Mantenimiento fijo en el tiempo ({formatNum(normalized.maintenance_fixed_share * 100, 2)}%)
                 </td>
                 <td className="py-2 px-3 text-slate-500">Preventivo y correctivo periódico</td>
-                <td className="py-2 px-3 text-right font-medium font-mono">Bs. {maintFixedMonthly.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right text-slate-500 font-mono">Bs. {(maintFixedMonthly / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((maintFixedMonthly / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((maintFixedMonthly / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-medium font-mono">{formatBs(maintFixedMonthly, 2)}</td>
+                <td className="py-2 px-3 text-right text-slate-500 font-mono">{formatBs(maintFixedMonthly / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((maintFixedMonthly / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((maintFixedMonthly / regulatoryTotal) * 100, 2)}%</td>
               </tr>
               <tr className="hover:bg-slate-50">
                 <td className="py-2 px-3 text-slate-500">Personal</td>
                 <td className="py-2 px-3 font-semibold text-slate-900">Remuneración Conductor Profesional</td>
                 <td className="py-2 px-3 text-slate-500">1 chofer profesional por unidad</td>
-                <td className="py-2 px-3 text-right font-medium font-mono">Bs. {driverSalary.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right text-slate-500 font-mono">Bs. {(driverSalary / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((driverSalary / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((driverSalary / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-medium font-mono">{formatBs(driverSalary, 2)}</td>
+                <td className="py-2 px-3 text-right text-slate-500 font-mono">{formatBs(driverSalary / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((driverSalary / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((driverSalary / regulatoryTotal) * 100, 2)}%</td>
               </tr>
               <tr className="hover:bg-slate-50">
                 <td className="py-2 px-3 text-slate-500">Personal</td>
                 <td className="py-2 px-3 font-semibold text-slate-900">Cargas Sociales y Provisión Aguinaldo</td>
                 <td className="py-2 px-3 text-slate-500">
-                  {(normalized.labor_charges_factor * 100).toFixed(2)}% sobre salario mensual
+                  {formatNum(normalized.labor_charges_factor * 100, 2)}% sobre salario mensual
                 </td>
-                <td className="py-2 px-3 text-right font-medium font-mono">Bs. {laborCharges.toFixed(2)}</td>
-                <td className="py-2 px-3 text-right text-slate-500 font-mono">Bs. {(laborCharges / kmMes).toFixed(4)}</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((laborCharges / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-2 px-3 text-right text-slate-600 font-mono">{((laborCharges / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-2 px-3 text-right font-medium font-mono">{formatBs(laborCharges, 2)}</td>
+                <td className="py-2 px-3 text-right text-slate-500 font-mono">{formatBs(laborCharges / kmMes, 4)}</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((laborCharges / opexTotal) * 100, 2)}%</td>
+                <td className="py-2 px-3 text-right text-slate-600 font-mono">{formatNum((laborCharges / regulatoryTotal) * 100, 2)}%</td>
               </tr>
 
               {/* Subconceptos configurables de gastos administrativos, seguros y tasas */}
@@ -243,29 +245,29 @@ export default function SheetCostosOperacionCov({
                 <td colSpan={3} className="py-1.5 px-3 text-[11px]">
                   Subtotal Gastos Administrativos, Seguros y Tasas (desglose configurable)
                 </td>
-                <td className="py-1.5 px-3 text-right font-mono">Bs. {adminTotal.toFixed(2)}</td>
-                <td className="py-1.5 px-3 text-right font-mono">Bs. {(adminTotal / kmMes).toFixed(4)}</td>
-                <td className="py-1.5 px-3 text-right font-mono">{((adminTotal / opexTotal) * 100).toFixed(1)}%</td>
-                <td className="py-1.5 px-3 text-right font-mono">{((adminTotal / regulatoryTotal) * 100).toFixed(1)}%</td>
+                <td className="py-1.5 px-3 text-right font-mono">{formatBs(adminTotal, 2)}</td>
+                <td className="py-1.5 px-3 text-right font-mono">{formatBs(adminTotal / kmMes, 4)}</td>
+                <td className="py-1.5 px-3 text-right font-mono">{formatNum((adminTotal / opexTotal) * 100, 2)}%</td>
+                <td className="py-1.5 px-3 text-right font-mono">{formatNum((adminTotal / regulatoryTotal) * 100, 2)}%</td>
               </tr>
               {fixedSubconceptRows.map((row) => (
                 <tr key={row.key} className="hover:bg-slate-50">
                   <td className="py-1.5 px-3 pl-6 text-slate-400">Admin.</td>
                   <td className="py-1.5 px-3 text-slate-800">{row.label}</td>
                   <td className="py-1.5 px-3 text-slate-500">
-                    {row.periodicityLabel} ({row.unitVal.toFixed(2)} {row.unitLabel})
+                    {row.periodicityLabel} ({formatNum(row.unitVal, 2)} {row.unitLabel})
                   </td>
                   <td className="py-1.5 px-3 text-right font-mono text-slate-700">
-                    Bs. {row.monthlyVal.toFixed(2)}
+                    {formatBs(row.monthlyVal, 2)}
                   </td>
                   <td className="py-1.5 px-3 text-right font-mono text-slate-400">
-                    Bs. {(row.monthlyVal / kmMes).toFixed(4)}
+                    {formatBs(row.monthlyVal / kmMes, 4)}
                   </td>
                   <td className="py-1.5 px-3 text-right font-mono text-slate-500">
-                    {((row.monthlyVal / opexTotal) * 100).toFixed(1)}%
+                    {formatNum((row.monthlyVal / opexTotal) * 100, 2)}%
                   </td>
                   <td className="py-1.5 px-3 text-right font-mono text-slate-500">
-                    {((row.monthlyVal / regulatoryTotal) * 100).toFixed(1)}%
+                    {formatNum((row.monthlyVal / regulatoryTotal) * 100, 2)}%
                   </td>
                 </tr>
               ))}

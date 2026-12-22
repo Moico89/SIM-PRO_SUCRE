@@ -12,6 +12,7 @@ import { logError } from '@/lib/logger';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
 import { calculateFuelCost } from '@/lib/engine/modules/fuel-cost';
 import { exportDynamicExcelWorkbook } from '@/lib/export/excel-generator';
+import { formatNum } from '@/lib/format';
 import {
   FIXED_COST_SUBCONCEPTS,
   computeOtherFixedMonthly,
@@ -229,13 +230,10 @@ export default function DashboardView({
     };
   }, [params.session_id]);
 
-  // Formateador seguro contra errores de hidratación SSR
-  const fmt = (num: number, decimals: number = 0) => {
-    if (!isMounted) return num.toFixed(decimals);
-    return num.toLocaleString('es-BO', {
-      minimumFractionDigits: decimals,
-      maximumFractionDigits: decimals
-    });
+  // Formateador institucional unificado (miles con punto, decimal con coma)
+  const fmt = (num: number, decimals: number = 2) => {
+    void isMounted;
+    return formatNum(num, decimals);
   };
 
   // Escenario Activo
@@ -1255,7 +1253,7 @@ export default function DashboardView({
                 Bs. {fmt(activeAdultFare, 2)}
               </div>
               <div className={`text-[11px] font-semibold mt-1 flex items-center gap-1 tabular-nums ${adultGapPct >= -0.2 ? 'text-emerald-700' : 'text-[#D32F2F]'}`}>
-                <span>{adultGapPct >= 0 ? '+' : ''}{adultGapPct.toFixed(1)}% s/ técnica</span>
+                <span>{adultGapPct >= 0 ? '+' : ''}{fmt(adultGapPct, 2)}% s/ técnica</span>
               </div>
             </div>
 
@@ -1307,10 +1305,10 @@ export default function DashboardView({
                 </span>
               </div>
               <div className="text-2xl font-black text-[#181B20] mt-1.5 font-mono tabular-nums">
-                Bs. {fmt(Math.round(householdIncome), 0)}
+                Bs. {fmt(householdIncome, 2)}
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
-                Salario + Retorno mes
+                Salario chofer + Retorno capital + Utilidad excedente
               </div>
             </div>
 
@@ -1325,7 +1323,7 @@ export default function DashboardView({
                 </span>
               </div>
               <div className={`text-2xl font-black mt-1.5 font-mono tabular-nums ${economicProfit >= 0 ? 'text-emerald-700' : 'text-[#D32F2F]'}`}>
-                Bs. {fmt(Math.round(economicProfit), 0)}
+                Bs. {fmt(economicProfit, 2)}
               </div>
               <div className="text-[11px] text-slate-500 mt-1">
                 Sobre WACC 11%
@@ -1361,10 +1359,10 @@ export default function DashboardView({
               </div>
               <div className="space-y-2 flex-1 min-w-0">
                 <div className="text-xs text-slate-800 leading-relaxed font-medium">
-                  <strong className="text-[#181B20]">Diagnóstico Técnico ({activeScenarioId === 'technical' ? `Técnica (Bs. ${fmt(technicalAdultFare, 2)})` : activeScenario.label}):</strong> Con la tarifa propuesta de <strong>Bs. {fmt(activeAdultFare, 2)}</strong> (diésel a <strong>Bs. {fmt(dieselPrice, 2)}/{activeFuelType.unit}</strong>), el microbús recauda <strong>Bs. {fmt(monthlyRevenue, 0)}/mes</strong>, cubriendo el <strong className={coveragePct >= 99.5 ? 'text-emerald-700' : 'text-[#D32F2F]'}>{coveragePct.toFixed(1)}%</strong> del costo regulatorio (Bs. {fmt(regulatoryCost, 0)}/mes) y generando un ingreso hogar de <strong>Bs. {fmt(householdIncome, 0)}/mes</strong>.
+                  <strong className="text-[#181B20]">Diagnóstico Técnico ({activeScenarioId === 'technical' ? `Técnica (Bs. ${fmt(technicalAdultFare, 2)})` : activeScenario.label}):</strong> Con la tarifa propuesta de <strong>Bs. {fmt(activeAdultFare, 2)}</strong> (diésel a <strong>Bs. {fmt(dieselPrice, 2)}/{activeFuelType.unit}</strong>), el microbús recauda <strong>Bs. {fmt(monthlyRevenue, 2)}/mes</strong>, cubriendo el <strong className={coveragePct >= 99.5 ? 'text-emerald-700' : 'text-[#D32F2F]'}>{fmt(coveragePct, 2)}%</strong> del costo regulatorio (Bs. {fmt(regulatoryCost, 2)}/mes) y generando un ingreso hogar de <strong>Bs. {fmt(householdIncome, 2)}/mes</strong>.
                   {coveragePct < 99.5 && (
                     <span className="ml-1.5 text-[#D32F2F] font-bold">
-                      Déficit mensual de Bs. {fmt(regulatoryCost - monthlyRevenue, 0)} por unidad.
+                      Déficit mensual de Bs. {fmt(regulatoryCost - monthlyRevenue, 2)} por unidad.
                     </span>
                   )}
                 </div>
@@ -1385,7 +1383,7 @@ export default function DashboardView({
                   <span className={`text-[11px] font-mono font-bold tabular-nums whitespace-nowrap ${
                     coveragePct >= 99.5 ? 'text-emerald-700' : 'text-[#D32F2F]'
                   }`}>
-                    {coveragePct.toFixed(1)}%
+                    {fmt(coveragePct, 2)}%
                   </span>
                 </div>
               </div>
@@ -1475,7 +1473,7 @@ export default function DashboardView({
                           <td className="py-2.5 px-3 text-right font-bold">Bs. {fmt(item.adultFare, 2)}</td>
                           <td className="py-2.5 px-3 text-right">Bs. {fmt(item.revenueAfter, 2)}</td>
                           <td className={`py-2.5 px-3 text-right font-bold ${item.coveragePct >= 100 ? 'text-emerald-700' : 'text-rose-700'}`}>
-                            {item.coveragePct.toFixed(1)}%
+                            {fmt(item.coveragePct, 2)}%
                           </td>
                           <td className={`py-2.5 px-3 text-right font-bold ${item.gapVsTechBs >= 0 ? 'text-emerald-700' : 'text-rose-700'}`}>
                             {item.gapVsTechBs >= 0 ? '+' : ''}Bs. {fmt(item.gapVsTechBs, 2)}
@@ -1602,14 +1600,14 @@ export default function DashboardView({
                     <div key={cost.name}>
                       <div className="flex justify-between text-xs font-semibold mb-1">
                         <span className="text-slate-700">{cost.name}</span>
-                        <span className="text-slate-900 font-mono font-bold">Bs. {fmt(Math.round(cost.val), 0)} ({fmt(cost.share, 1)}%)</span>
+                        <span className="text-slate-900 font-mono font-bold">Bs. {fmt(cost.val, 2)} ({fmt(cost.share, 2)}%)</span>
                       </div>
                       <div className="w-full bg-slate-100 h-2 rounded-full overflow-hidden">
                         <div className={`h-full ${cost.color}`} style={{ width: `${cost.share}%` }}></div>
                       </div>
                       {cost.color === 'bg-blue-600' && (
                         <p className="text-[10px] text-slate-500 mt-1 font-mono">
-                          Equivalencia: {fmt(kmDay / fleet, 2)} km/ud/día ({fmt(turns, 1)} vtas &times; {fmt(weightedCycleKm, 2)} km + 0,5% conc.) &middot; Banda 32 rutas: Bs. {fmt(minRouteFuel, 0)} &ndash; Bs. {fmt(maxRouteFuel, 0)}/mes
+                          Equivalencia: {fmt(kmDay / fleet, 2)} km/ud/día ({fmt(turns, 2)} vtas &times; {fmt(weightedCycleKm, 2)} km + 0,50% conc.) &middot; Banda 32 rutas: Bs. {fmt(minRouteFuel, 2)} &ndash; Bs. {fmt(maxRouteFuel, 2)}/mes
                         </p>
                       )}
                     </div>

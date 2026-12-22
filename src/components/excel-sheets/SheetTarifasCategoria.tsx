@@ -4,6 +4,25 @@ import React from 'react';
 import type { FareCategory } from '@/types/database';
 import type { ScenarioConfig } from '@/types/scenario';
 
+const DM_048_2026_FARES = {
+  adultos: 4.0,
+  adultosMayores: 3.0,
+  universitarios: 2.0,
+  colegiales: 1.0,
+  escolares: 1.0,
+  discapacidad: 0.0,
+  weighted: 3.04,
+} as const;
+
+function getApprovedDmFare(categoryName: string): number {
+  if (categoryName.includes('Adultos mayores')) return DM_048_2026_FARES.adultosMayores;
+  if (categoryName.includes('Universitarios')) return DM_048_2026_FARES.universitarios;
+  if (categoryName.includes('Colegiales')) return DM_048_2026_FARES.colegiales;
+  if (categoryName.includes('Escolares')) return DM_048_2026_FARES.escolares;
+  if (categoryName.includes('Discapacidad')) return DM_048_2026_FARES.discapacidad;
+  return DM_048_2026_FARES.adultos;
+}
+
 interface SheetTarifasCategoriaProps {
   fares: FareCategory[];
   activeScenario: ScenarioConfig;
@@ -43,7 +62,7 @@ const SheetTarifasCategoria: React.FC<SheetTarifasCategoriaProps> = ({
               <th className="p-3">Categoría Social</th>
               <th className="p-3 text-right">% Demanda</th>
               <th className="p-3 text-right">Viajes / Día</th>
-              <th className="p-3 text-right">Vigente (Bs)</th>
+              <th className="p-3 text-right">Vigente D.M. 048/2026 (Bs)</th>
               <th className="p-3 text-right">Técnica Eq. (Bs)</th>
               <th className="p-3 text-right bg-emerald-50 text-emerald-900">Escenario Activo (Bs)</th>
               <th className="p-3 text-right">Dif. s/ Técnica</th>
@@ -68,13 +87,14 @@ const SheetTarifasCategoria: React.FC<SheetTarifasCategoriaProps> = ({
               const techFareVal = (f.name.includes('Adultos') && !f.name.includes('mayores')) 
                 ? technicalAdultFare 
                 : f.fare_technical_bs;
+              const approvedDmFare = getApprovedDmFare(f.name);
 
               return (
                 <tr key={f.name} className="hover:bg-slate-50/80 transition-colors">
                   <td className="p-3 font-semibold text-slate-900">{f.name}</td>
-                  <td className="p-3 text-right font-mono">{fmt(f.demand_share * 100, 1)}%</td>
+                  <td className="p-3 text-right font-mono">{fmt(f.demand_share * 100, 2)}%</td>
                   <td className="p-3 text-right font-mono">{fmt(f.daily_trips, 0)}</td>
-                  <td className="p-3 text-right font-mono">Bs. {fmt(f.fare_current_bs, 2)}</td>
+                  <td className="p-3 text-right font-mono">Bs. {fmt(approvedDmFare, 2)}</td>
                   <td className="p-3 text-right font-mono">Bs. {fmt(techFareVal, 4)}</td>
                   <td className="p-3 text-right font-mono font-bold bg-emerald-50/50 text-emerald-900">
                     Bs. {fmt(activeCatFare, 2)}
@@ -90,15 +110,16 @@ const SheetTarifasCategoria: React.FC<SheetTarifasCategoriaProps> = ({
             })}
             <tr className="bg-slate-50 font-bold text-slate-900 border-t-2 border-slate-300">
               <td className="p-3">PROMEDIO PONDERADO</td>
-              <td className="p-3 text-right">100.0%</td>
-              <td className="p-3 text-right">{fmt(demandDay, 0)}</td>
-              <td className="p-3 text-right">Bs. {fmt(currentWeighted, 4)}</td>
-              <td className="p-3 text-right">Bs. {fmt(technicalWeighted, 4)}</td>
-              <td className="p-3 text-right bg-emerald-100 text-emerald-950 font-black">
+              <td className="p-3 text-right font-mono">{fmt(100, 2)}%</td>
+              <td className="p-3 text-right font-mono">{fmt(demandDay, 0)}</td>
+              <td className="p-3 text-right font-mono">Bs. {fmt(DM_048_2026_FARES.weighted, 4)}</td>
+              <td className="p-3 text-right font-mono">Bs. {fmt(technicalWeighted, 4)}</td>
+              <td className="p-3 text-right bg-emerald-100 text-emerald-950 font-black font-mono">
                 Bs. {fmt(activeWeightedFare, 4)}
               </td>
-              <td className="p-3 text-right text-emerald-700 font-black">
-                +{fmt(activeWeightedFare - technicalWeighted, 4)}
+              <td className="p-3 text-right text-emerald-700 font-black font-mono">
+                {activeWeightedFare - technicalWeighted >= 0 ? '+' : ''}
+                {fmt(activeWeightedFare - technicalWeighted, 4)}
               </td>
             </tr>
           </tbody>
