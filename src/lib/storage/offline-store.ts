@@ -5,8 +5,16 @@ import crypto from 'crypto';
 import { OFFICIAL_SCENARIOS } from '@/data/officialScenarios';
 import maintenanceDiesel from '@/data/maintenanceItems.json';
 import { logError } from '@/lib/logger';
+import {
+  DEFAULT_DATA_SOURCES,
+  DEFAULT_FIXED_COST_VALUES,
+  computeOtherFixedMonthly,
+  isFixedCostSubconceptKey,
+  normalizeSystemParameters,
+} from '@/lib/parameters/fixed-costs';
 import type {
   AuditLog,
+  DataSourceMetadata,
   FareCategory,
   FuelType,
   MaintenanceItem,
@@ -88,6 +96,15 @@ function seedParameters(): SystemParameters {
     maintenance_var_share: 0.2513736712,
     maintenance_fixed_share: 0.7486263288,
     other_fixed_monthly_bs: 720.42,
+    soat_monthly_bs: DEFAULT_FIXED_COST_VALUES.soat_monthly_bs,
+    municipal_tax_monthly_bs: DEFAULT_FIXED_COST_VALUES.municipal_tax_monthly_bs,
+    itv_monthly_bs: DEFAULT_FIXED_COST_VALUES.itv_monthly_bs,
+    union_fee_monthly_bs: DEFAULT_FIXED_COST_VALUES.union_fee_monthly_bs,
+    daily_roll_bs: DEFAULT_FIXED_COST_VALUES.daily_roll_bs,
+    operating_card_monthly_bs: DEFAULT_FIXED_COST_VALUES.operating_card_monthly_bs,
+    third_party_insurance_monthly_bs: DEFAULT_FIXED_COST_VALUES.third_party_insurance_monthly_bs,
+    replacement_reserve_monthly_bs: 0,
+    data_sources: { ...DEFAULT_DATA_SOURCES },
     vehicle_replacement_value_bs: 198360.0,
     vehicle_residual_value_bs: 0.0,
     vehicle_useful_life_months: 120,
@@ -200,16 +217,49 @@ function seedFleetStore(): OfflineFleetStore {
 // ─── Parámetros & Tarifas ─────────────────────────────────────────────────────
 
 export function getOfflineParameters(): SystemParameters {
-  return readJsonOrSeed('parameters.json', seedParameters);
+  const raw = readJsonOrSeed('parameters.json', seedParameters);
+  return normalizeSystemParameters(raw);
 }
 
-export function updateOfflineParameter(field: keyof SystemParameters, value: number): SystemParameters {
+export function updateOfflineParameter(
+  field: keyof SystemParameters,
+  value: number,
+  sourceMeta?: Partial<DataSourceMetadata>
+): SystemParameters {
   const current = getOfflineParameters();
-  const updated: SystemParameters = {
+  const now = new Date().toISOString();
+  const merged: SystemParameters = {
     ...current,
     [field]: value,
+  };
+
+  if (isFixedCostSubconceptKey(String(field)) || field === 'operating_days_month') {
+    merged.other_fixed_monthly_bs = computeOtherFixedMonthly(merged);
+  }
+
+  const prevSources = current.data_sources ?? { ...DEFAULT_DATA_SOURCES };
+  const existingSource = prevSources[String(field)] ?? DEFAULT_DATA_SOURCES[String(field)];
+  const nextSource: DataSourceMetadata = {
+    source_name:
+      sourceMeta?.source_name?.trim() || existingSource?.source_name || 'No registrado',
+    source_date:
+      sourceMeta?.source_date?.trim() || now.slice(0, 10),
+    source_responsible:
+      sourceMeta?.source_responsible?.trim() ||
+      existingSource?.source_responsible ||
+      'No registrado',
+    updated_by: sourceMeta?.updated_by?.trim() || 'No registrado',
+    updated_at: now,
+  };
+
+  const updated: SystemParameters = {
+    ...merged,
+    data_sources: {
+      ...prevSources,
+      [String(field)]: nextSource,
+    },
     version: (current.version || 1) + 1,
-    updated_at: new Date().toISOString(),
+    updated_at: now,
   };
   writeAtomicJson(path.join(getOfflineDataDir(), 'parameters.json'), updated);
   return updated;

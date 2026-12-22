@@ -9,8 +9,14 @@ import {
   updateOfflineParameter,
   appendOfflineAuditLog,
 } from '@/lib/storage/offline-store';
+import {
+  DEFAULT_DATA_SOURCES,
+  computeOtherFixedMonthly,
+  isFixedCostSubconceptKey,
+  normalizeSystemParameters,
+} from '@/lib/parameters/fixed-costs';
 import { UpdateParameterSchema, type UpdateParameterInput } from '@/lib/validations/parameters';
-import type { SystemParameters } from '@/types/database';
+import type { DataSourceMetadata, SystemParameters } from '@/types/database';
 import { revalidatePath } from 'next/cache';
 
 export async function updateSystemParameter(input: UpdateParameterInput) {
@@ -19,7 +25,8 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
     return { success: false, error: validation.error.errors[0].message };
   }
 
-  const { sessionId, parameterId, field, newValue, justification } = validation.data;
+  const { sessionId, parameterId, field, newValue, justification, sourceName, sourceDate, sourceResponsible } =
+    validation.data;
 
   let auth;
   try {
@@ -33,9 +40,18 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
   }
 
   try {
+    const nowIso = new Date().toISOString();
+    const sourceMeta: Partial<DataSourceMetadata> = {
+      source_name: sourceName?.trim() || DEFAULT_DATA_SOURCES[field]?.source_name || 'No registrado',
+      source_date: sourceDate?.trim() || nowIso.slice(0, 10),
+      source_responsible: sourceResponsible?.trim() || auth.organization || 'No registrado',
+      updated_by: auth.email,
+      updated_at: nowIso,
+    };
+
     if (isOfflineMode()) {
       const prev = getOfflineParameters();
-      const updated = updateOfflineParameter(field as keyof SystemParameters, newValue);
+      const updated = updateOfflineParameter(field as keyof SystemParameters, newValue, sourceMeta);
       const auditEntry = appendOfflineAuditLog({
         session_id: sessionId,
         user_id: auth.userId,
@@ -46,8 +62,13 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
         entity_name: 'system_parameters',
         entity_id: parameterId,
         field_name: field,
-        old_value: { [field]: prev[field as keyof SystemParameters] },
-        new_value: { [field]: newValue },
+        old_value: { [field]: Number(prev[field as keyof SystemParameters] ?? 0) },
+        new_value: {
+          [field]: newValue,
+          other_fixed_monthly_bs: updated.other_fixed_monthly_bs,
+          source_name: sourceMeta.source_name ?? 'No registrado',
+          source_responsible: sourceMeta.source_responsible ?? 'No registrado',
+        },
         justification,
       });
 
@@ -68,31 +89,90 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
         success: true,
         message: `Parámetro '${field}' actualizado localmente a ${newValue} y sellado con hash SHA-256.`,
         version: updated.version || Date.now(),
+        otherFixedMonthlyBs: updated.other_fixed_monthly_bs,
+        dataSource: updated.data_sources?.[field],
         auditEntry,
       };
     }
 
     const supabase = createClient();
 
+    const { data: currentRow } = await supabase
+      .from('system_parameters')
+      .select('*')
+      .eq('id', parameterId)
+      .single();
+
+    const normalizedCurrent = currentRow
+      ? normalizeSystemParameters(currentRow as SystemParameters)
+      : null;
+
+    const updatePayload: Record<string, unknown> = {
+      [field]: newValue,
+      updated_at: nowIso,
+      updated_by: auth.userId,
+    };
+
+    let computedOtherFixed: number | undefined;
+    if (
+      normalizedCurrent &&
+      (isFixedCostSubconceptKey(field) || field === 'operating_days_month')
+    ) {
+      computedOtherFixed = computeOtherFixedMonthly({
+        ...normalizedCurrent,
+        [field]: newValue,
+      });
+      updatePayload.other_fixed_monthly_bs = computedOtherFixed;
+    }
+
+    if (normalizedCurrent) {
+      updatePayload.data_sources = {
+        ...(normalizedCurrent.data_sources ?? {}),
+        [field]: sourceMeta,
+      };
+    }
+
     const { error: updateErr } = await supabase
       .from('system_parameters')
-      .update({
-        [field]: newValue,
-        updated_at: new Date().toISOString(),
-      })
+      .update(updatePayload)
       .eq('id', parameterId);
 
     if (updateErr) {
-      logError('parameters:updateSystemParameter:dbUpdate', updateErr, {
-        tenantId: auth.tenantId,
-        sessionId,
-        parameterId,
-        field,
-      });
-      return {
-        success: false,
-        error: `Error al persistir el parámetro '${field}': ${updateErr.message}`,
-      };
+      // Compatibilidad si la migración SICOES aún no fue ejecutada en Supabase
+      const isMissingCol =
+        updateErr.message.includes('column') && updateErr.message.includes('does not exist');
+      if (isMissingCol && computedOtherFixed !== undefined) {
+        const { error: fallbackErr } = await supabase
+          .from('system_parameters')
+          .update({
+            other_fixed_monthly_bs: computedOtherFixed,
+            updated_at: nowIso,
+          })
+          .eq('id', parameterId);
+        if (fallbackErr) {
+          logError('parameters:updateSystemParameter:dbFallback', fallbackErr, {
+            tenantId: auth.tenantId,
+            sessionId,
+            parameterId,
+            field,
+          });
+          return {
+            success: false,
+            error: `Error al persistir el parámetro '${field}': ${fallbackErr.message}`,
+          };
+        }
+      } else {
+        logError('parameters:updateSystemParameter:dbUpdate', updateErr, {
+          tenantId: auth.tenantId,
+          sessionId,
+          parameterId,
+          field,
+        });
+        return {
+          success: false,
+          error: `Error al persistir el parámetro '${field}': ${updateErr.message}`,
+        };
+      }
     }
 
     const { error: auditErr } = await supabase.from('audit_logs').insert({
@@ -105,7 +185,12 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
       entity_name: 'system_parameters',
       entity_id: parameterId,
       field_name: field,
-      new_value: { [field]: newValue },
+      new_value: {
+        [field]: newValue,
+        ...(computedOtherFixed !== undefined ? { other_fixed_monthly_bs: computedOtherFixed } : {}),
+        source_name: sourceMeta.source_name ?? 'No registrado',
+        source_responsible: sourceMeta.source_responsible ?? 'No registrado',
+      },
       justification,
     });
 
@@ -139,6 +224,8 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
       success: true,
       message: `Parámetro '${field}' actualizado a ${newValue} y registrado en bitácora de auditoría.`,
       version: Date.now(),
+      otherFixedMonthlyBs: computedOtherFixed,
+      dataSource: sourceMeta as DataSourceMetadata,
       auditEntry: {
         id: `log-${Date.now()}`,
         session_id: sessionId,
@@ -148,9 +235,14 @@ export async function updateSystemParameter(input: UpdateParameterInput) {
         action: 'CAMBIO_PARAMETRO' as const,
         entity_name: 'system_parameters',
         field_name: field,
-        new_value: { [field]: newValue },
+        new_value: {
+          [field]: newValue,
+          ...(computedOtherFixed !== undefined ? { other_fixed_monthly_bs: computedOtherFixed } : {}),
+          source_name: sourceMeta.source_name ?? 'No registrado',
+          source_responsible: sourceMeta.source_responsible ?? 'No registrado',
+        },
         justification,
-        created_at: new Date().toISOString(),
+        created_at: nowIso,
       },
     };
   } catch (err: unknown) {

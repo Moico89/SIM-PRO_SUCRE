@@ -1,11 +1,24 @@
 import * as XLSX from 'xlsx';
-import type { SystemParameters, FareCategory, AuditLog } from '@/types/database';
+import type {
+  SystemParameters,
+  FareCategory,
+  AuditLog,
+  VehicleTypeWithRelations,
+} from '@/types/database';
 import type { ScenarioConfig } from '@/types/scenario';
+import {
+  FIXED_COST_SUBCONCEPTS,
+  getDataSourceDisplay,
+  normalizeSystemParameters,
+} from '@/lib/parameters/fixed-costs';
+import { calculateTariffSystem } from '@/lib/engine/calculator';
 import maintenanceData from '@/data/maintenanceItems.json';
 
 export interface ExcelExportPayload {
   activeScenario: ScenarioConfig;
   activeScenarioId: string;
+  scenarios?: ScenarioConfig[];
+  vehicleTypes?: VehicleTypeWithRelations[];
   userEmail: string;
   isSuperAdmin: boolean;
   params: SystemParameters;
@@ -22,6 +35,7 @@ export interface ExcelExportPayload {
   regulatoryCost: number;
   opex: number;
   depreciation: number;
+  replacementReserve?: number;
   allowedReturn: number;
   ipk: number;
   fleet: number;
@@ -73,9 +87,11 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
   const {
     activeScenario,
     activeScenarioId,
+    scenarios = [activeScenario],
+    vehicleTypes = [],
     userEmail,
     isSuperAdmin,
-    params,
+    params: rawParams,
     fares,
     logs,
     activeFuelType,
@@ -88,6 +104,7 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
     regulatoryCost,
     opex,
     depreciation,
+    replacementReserve = 0,
     allowedReturn,
     ipk,
     fleet,
@@ -108,6 +125,8 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
     calculatedRoutes
   } = payload;
 
+  const params = normalizeSystemParameters(rawParams);
+  const effectiveReserve = Math.max(0, replacementReserve || params.replacement_reserve_monthly_bs || 0);
   const wb = XLSX.utils.book_new();
 
   // HOJA 1: RESUMEN_EJECUTIVO
@@ -132,7 +151,8 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
     ["Ingreso Mensual del Hogar", Math.round(householdIncome), "Bs / mes", "Salario conductor + Retorno de capital"],
     ["Utilidad Económica Excedente", Math.round(economicProfit), "Bs / mes", "Sobre retorno normal WACC 11%"],
     ["OPEX Efectivo en Caja", Number(opex.toFixed(2)), "Bs / mes", "Combustible + Mantenimiento + Personal + Admin"],
-    ["Reserva Reposición Vehicular", Number(depreciation.toFixed(2)), "Bs / mes", "Depreciación lineal 10 años"],
+    ["Depreciación Lineal del Activo", Number(depreciation.toFixed(2)), "Bs / mes", "Depreciación lineal 10 años"],
+    ["Reserva o Provisión para Reposición", Number(effectiveReserve.toFixed(2)), "Bs / mes", "Componente separado configurable (default 0)"],
     ["Retorno Justo al Capital (WACC 11%)", Number(allowedReturn.toFixed(2)), "Bs / mes", "Tasa de costo de oportunidad"],
     ["COSTO ECONÓMICO REGULATORIO TOTAL", Number(regulatoryCost.toFixed(2)), "Bs / mes", "Costo unitario mensual total"],
     ["IPK de Red", Number(ipk.toFixed(4)), "pax / km", "Pasajeros por kilómetro"]
@@ -189,16 +209,27 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
     ["Pasajeros transportados por unidad/mes", unitPax, "pax/unidad/mes", "Demanda unitaria mensual"],
     ["Índice de Pasajeros por Km (IPK)", ipk, "pax/km", "Demanda total / km red"],
     [],
-    ["3. PARÁMETROS ECONÓMICOS DEL MICROBÚS NISSAN CIVILIAN"],
-    ["Salario mensual conductor profesional", params.driver_salary_bs, "Bs/mes", "Convenio laboral regular"],
-    ["Cargas sociales y aguinaldo (8,33%)", params.driver_salary_bs * params.labor_charges_factor, "Bs/mes", "Provisión de ley"],
-    ["Rendimiento combustible base", params.fuel_efficiency_km_l, `km/${activeFuelType.unit}`, "Prueba de circuito urbano"],
-    ["Factor sobrecosto ralentí / congestión", params.idle_congestion_factor, "% adicional", "Pérdida por tráfico (15%)"],
-    ["Precio oficial combustible", dieselPrice, `Bs/${activeFuelType.unit}`, "Con factor de escenario"],
-    ["Mantenimiento mensual auditado", params.maintenance_monthly_bs, "Bs/mes", "Planilla oficial 52 ítems"],
-    ["Valor de reposición vehicular a nuevo", params.vehicle_replacement_value_bs, "Bs", "Microbús equivalente"],
-    ["Vida útil económica", params.vehicle_useful_life_months, "meses", "10 años amortización"],
-    ["Tasa de retorno al capital (WACC)", params.capital_return_rate_annual, "% anual", "Tasa regulatoria estándar (11%)"]
+    ["3. PARÁMETROS ECONÓMICOS Y PROCEDENCIA DE DATOS (SICOES CM-291/26)"],
+    ["Parámetro", "Valor", "Unidad", "Fuente", "Fecha Fuente", "Responsable"],
+    ["Salario mensual conductor profesional", params.driver_salary_bs, "Bs/mes", getDataSourceDisplay(params, 'driver_salary_bs').source_name, getDataSourceDisplay(params, 'driver_salary_bs').source_date, getDataSourceDisplay(params, 'driver_salary_bs').source_responsible],
+    ["Cargas sociales y aguinaldo (8,33%)", params.driver_salary_bs * params.labor_charges_factor, "Bs/mes", "Ley General del Trabajo", "No registrado", "GAM Sucre"],
+    ["Rendimiento combustible base", params.fuel_efficiency_km_l, `km/${activeFuelType.unit}`, getDataSourceDisplay(params, 'fuel_efficiency_km_l').source_name, getDataSourceDisplay(params, 'fuel_efficiency_km_l').source_date, getDataSourceDisplay(params, 'fuel_efficiency_km_l').source_responsible],
+    ["Factor sobrecosto ralentí / congestión", params.idle_congestion_factor, "% adicional", "Estudio de tráfico urbano", "No registrado", "Ecotraffic Consultoría"],
+    ["Precio oficial combustible", dieselPrice, `Bs/${activeFuelType.unit}`, getDataSourceDisplay(params, 'fuel_price_bs_l').source_name, getDataSourceDisplay(params, 'fuel_price_bs_l').source_date, getDataSourceDisplay(params, 'fuel_price_bs_l').source_responsible],
+    ["Mantenimiento mensual auditado", params.maintenance_monthly_bs, "Bs/mes", getDataSourceDisplay(params, 'maintenance_monthly_bs').source_name, getDataSourceDisplay(params, 'maintenance_monthly_bs').source_date, getDataSourceDisplay(params, 'maintenance_monthly_bs').source_responsible],
+    ["Flota activa en servicio", fleet, "vehículos", getDataSourceDisplay(params, 'fleet_active').source_name, getDataSourceDisplay(params, 'fleet_active').source_date, getDataSourceDisplay(params, 'fleet_active').source_responsible],
+    ["Producción de red diaria", kmDay, "km/día", getDataSourceDisplay(params, 'km_network_day').source_name, getDataSourceDisplay(params, 'km_network_day').source_date, getDataSourceDisplay(params, 'km_network_day').source_responsible],
+    ["Demanda diaria del sistema", demandDay, "pax/día", getDataSourceDisplay(params, 'demand_network_day').source_name, getDataSourceDisplay(params, 'demand_network_day').source_date, getDataSourceDisplay(params, 'demand_network_day').source_responsible],
+    ["Días de operación al mes", days, "días/mes", getDataSourceDisplay(params, 'operating_days_month').source_name, getDataSourceDisplay(params, 'operating_days_month').source_date, getDataSourceDisplay(params, 'operating_days_month').source_responsible],
+    ["Vueltas medias por día", turns, "vueltas/día", getDataSourceDisplay(params, 'turns_day').source_name, getDataSourceDisplay(params, 'turns_day').source_date, getDataSourceDisplay(params, 'turns_day').source_responsible],
+    ...FIXED_COST_SUBCONCEPTS.map((sub) => {
+      const src = getDataSourceDisplay(params, sub.key);
+      return [sub.label, Number(((params[sub.key] as number | undefined) ?? sub.defaultValue).toFixed(4)), sub.unitLabel, src.source_name, src.source_date, src.source_responsible];
+    }),
+    ["Reserva o provisión para reposición", effectiveReserve, "Bs/mes", getDataSourceDisplay(params, 'replacement_reserve_monthly_bs').source_name, getDataSourceDisplay(params, 'replacement_reserve_monthly_bs').source_date, getDataSourceDisplay(params, 'replacement_reserve_monthly_bs').source_responsible],
+    ["Valor de reposición vehicular a nuevo", params.vehicle_replacement_value_bs, "Bs", "Estudio base microbús patrón", "No registrado", "Ecotraffic Consultoría"],
+    ["Vida útil económica", params.vehicle_useful_life_months, "meses", "Normativa de depreciación vehicular", "No registrado", "GAM Sucre"],
+    ["Tasa de retorno al capital (WACC)", params.capital_return_rate_annual, "% anual", "Tasa regulatoria estándar", "No registrado", "GAM Sucre"]
   ];
   const wsParams = XLSX.utils.aoa_to_sheet(paramSheetData);
   XLSX.utils.book_append_sheet(wb, wsParams, "SUPUESTOS_PARAMETROS");
@@ -223,10 +254,11 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
     [],
     ["TOTAL COSTO OPERATIVO EN EFECTIVO - OPEX (A + B):", "", "", "", opex, opex / unitKm, opex / regulatoryCost],
     [],
-    ["C. COSTOS DE CAPITAL Y REGULATORIOS (AMORTIZACIÓN Y RETORNO DE INVERSIÓN)"],
-    ["Capital", "Reserva de reposición vehicular (Depreciación)", "Vida útil 120 meses (10 años)", depreciation, depreciation, depreciation / unitKm, depreciation / regulatoryCost],
-    ["Capital", "Retorno permitido sobre capital (11% WACC)", "11% anual sobre activo regulatorio", allowedReturn, allowedReturn, allowedReturn / unitKm, allowedReturn / regulatoryCost],
-    ["SUBTOTAL COSTOS DE CAPITAL (C):", "", "", "", depreciation + allowedReturn, (depreciation + allowedReturn) / unitKm, (depreciation + allowedReturn) / regulatoryCost],
+    ["C. COSTOS DE CAPITAL Y REGULATORIOS (AMORTIZACIÓN, REPOSICIÓN Y RETORNO)"],
+    ["Capital", "Depreciación lineal del activo", `Vida útil ${params.vehicle_useful_life_months} meses`, depreciation, depreciation, depreciation / unitKm, depreciation / regulatoryCost],
+    ["Capital", "Reserva o provisión para reposición", "Componente separado configurable (default 0)", effectiveReserve, effectiveReserve, effectiveReserve / unitKm, effectiveReserve / regulatoryCost],
+    ["Capital", "Retorno permitido sobre capital (WACC)", `${(params.capital_return_rate_annual * 100).toFixed(1)}% anual sobre activo regulatorio`, allowedReturn, allowedReturn, allowedReturn / unitKm, allowedReturn / regulatoryCost],
+    ["SUBTOTAL COSTOS DE CAPITAL (C):", "", "", "", depreciation + effectiveReserve + allowedReturn, (depreciation + effectiveReserve + allowedReturn) / unitKm, (depreciation + effectiveReserve + allowedReturn) / regulatoryCost],
     [],
     ["COSTO ECONÓMICO REGULATORIO TOTAL POR UNIDAD (A + B + C):", "", "", "", regulatoryCost, regulatoryCost / unitKm, 1.0],
     ["Costo Regulatorio por Pasajero (Tarifa Técnica Ponderada):", "", "", "", regulatoryCost / unitPax, "Bs / pasajero", ""],
@@ -320,7 +352,221 @@ export function exportDynamicExcelWorkbook(payload: ExcelExportPayload): void {
   const wsRoutes = XLSX.utils.aoa_to_sheet(routesSheetData);
   XLSX.utils.book_append_sheet(wb, wsRoutes, "RENTABILIDAD_32_RUTAS");
 
-  // HOJA 8: BITÁCORA DE AUDITORÍA (SOLO SI ES SUPERADMIN)
+  // HOJA 8: COMPARACION_ESCENARIOS (SICOES CM-291/26 Módulo 7)
+  const buildFareCatsForScenario = (sc: ScenarioConfig) =>
+    fares.map((f) => {
+      let scFare = f.fare_social_2_bs;
+      if (sc.id === 'technical') scFare = f.fare_technical_bs;
+      else if (sc.socialFares) {
+        if (f.name.includes('Adultos mayores')) scFare = sc.socialFares.adultosMayores;
+        else if (f.name.includes('Universitarios')) scFare = sc.socialFares.universitarios;
+        else if (f.name.includes('Colegiales')) scFare = sc.socialFares.colegiales;
+        else if (f.name.includes('Escolares')) scFare = sc.socialFares.escolares;
+        else if (f.name.includes('Discapacidad')) scFare = 0;
+        else scFare = sc.adultFare;
+      } else if (sc.id === 'social1') scFare = f.fare_social_1_bs;
+      else if (sc.id === 'social2') scFare = f.fare_social_2_bs;
+      else if (sc.id === 'current' || sc.id === 'stress') scFare = f.fare_current_bs;
+
+      return {
+        name: f.name,
+        demandShare: f.demand_share,
+        dailyTrips: f.daily_trips || 0,
+        fareCurrentBs: f.fare_current_bs,
+        fareSocialBs: scFare,
+      };
+    });
+
+  const scenarioOutputs = scenarios.map((sc) => {
+    const out = calculateTariffSystem({
+      fleetActive: params.fleet_active,
+      kmNetworkDay: params.km_network_day,
+      demandNetworkDay: params.demand_network_day,
+      operatingDaysMonth: params.operating_days_month,
+      turnsDay: params.turns_day,
+      fuelType: {
+        code: (activeFuelType.code as 'diesel' | 'gasoline' | 'gnv' | 'electric' | 'hybrid_diesel' | 'hybrid_gasoline' | 'hydrogen') || 'diesel',
+        name: activeFuelType.name,
+        unit: activeFuelType.unit,
+      },
+      fuelPricePerUnit: params.fuel_price_bs_l,
+      fuelEfficiency: params.fuel_efficiency_km_l,
+      idleCongestionFactor: params.idle_congestion_factor,
+      driverSalary: params.driver_salary_bs,
+      laborChargesFactor: params.labor_charges_factor,
+      driversPerVehicle: 1,
+      maintenanceMonthly: params.maintenance_monthly_bs,
+      maintenanceVarShare: params.maintenance_var_share,
+      maintenanceFixedShare: params.maintenance_fixed_share,
+      otherFixedMonthly: params.other_fixed_monthly_bs,
+      vehicleReplacementValue: params.vehicle_replacement_value_bs,
+      vehicleResidualValue: params.vehicle_residual_value_bs,
+      vehicleUsefulLifeMonths: params.vehicle_useful_life_months,
+      capitalReturnRateAnnual: params.capital_return_rate_annual,
+      replacementReserveMonthly: effectiveReserve,
+      fareCategories: buildFareCatsForScenario(sc),
+      demandFactor: sc.demandFactor,
+      fuelPriceFactor: sc.fuelPriceFactor,
+    });
+    const adultFare = sc.id === 'technical' ? out.technicalAdultFare : sc.adultFare;
+    const revenue = sc.id === 'technical' ? out.costs.totalRegulatory : out.monthlyRevenuePerUnit;
+    const regCost = out.costs.totalRegulatory;
+    return {
+      id: sc.id,
+      label: sc.label,
+      adultFare,
+      weightedFare: sc.id === 'technical' ? out.weightedTechnicalFare : out.activeWeightedFare,
+      revenue,
+      regCost,
+      coveragePct: regCost > 0 ? (revenue / regCost) * 100 : 0,
+      householdIncome: sc.id === 'technical' ? out.costs.capitalReturn + out.costs.laborTotal : out.householdIncomePerUnit,
+      profit: sc.id === 'technical' ? 0 : out.economicProfitPerUnit,
+    };
+  });
+
+  const baseScenario =
+    scenarioOutputs.find((s) => s.id === 'technical') ?? scenarioOutputs[0];
+  const compSheetData = [
+    ["GOBIERNO AUTÓNOMO MUNICIPAL DE SUCRE — COMPARACIÓN ENTRE ESCENARIOS TARIFARIOS"],
+    ["Variaciones absolutas y porcentuales respecto al escenario base (SICOES CM-291/26 · Módulo 7)"],
+    [],
+    ["Escenario Base:", baseScenario?.label || activeScenario.label, "Tarifa Adulto Base (Bs):", Number((baseScenario?.adultFare ?? technicalAdultFare).toFixed(4))],
+    [],
+    [
+      "Escenario",
+      "Tarifa Adulto (Bs)",
+      "Var. Adulto (Bs)",
+      "Var. Adulto (%)",
+      "Tarifa Ponderada (Bs)",
+      "Recaudación / Mes (Bs)",
+      "Var. Recaudación (Bs)",
+      "Var. Recaudación (%)",
+      "Costo Regulatorio (Bs)",
+      "Cobertura (%)",
+      "Ingreso Hogar (Bs)",
+      "Utilidad Excedente (Bs)",
+      "Dictamen"
+    ],
+    ...scenarioOutputs.map((sc) => {
+      const baseAdult = baseScenario?.adultFare || 1;
+      const baseRev = baseScenario?.revenue || 1;
+      const varAdultBs = sc.adultFare - (baseScenario?.adultFare ?? 0);
+      const varAdultPct = (varAdultBs / baseAdult) * 100;
+      const varRevBs = sc.revenue - (baseScenario?.revenue ?? 0);
+      const varRevPct = (varRevBs / baseRev) * 100;
+      const dictamen =
+        sc.coveragePct >= 100.5 ? "VIABLE / SUPERÁVIT" : sc.coveragePct >= 99.5 ? "EQUILIBRIO" : "DÉFICIT";
+      return [
+        sc.label,
+        Number(sc.adultFare.toFixed(2)),
+        Number(varAdultBs.toFixed(2)),
+        Number(varAdultPct.toFixed(2)),
+        Number(sc.weightedFare.toFixed(4)),
+        Number(sc.revenue.toFixed(2)),
+        Number(varRevBs.toFixed(2)),
+        Number(varRevPct.toFixed(2)),
+        Number(sc.regCost.toFixed(2)),
+        Number(sc.coveragePct.toFixed(2)),
+        Number(sc.householdIncome.toFixed(2)),
+        Number(sc.profit.toFixed(2)),
+        dictamen
+      ];
+    })
+  ];
+  const wsComp = XLSX.utils.aoa_to_sheet(compSheetData);
+  XLSX.utils.book_append_sheet(wb, wsComp, "COMPARACION_ESCENARIOS");
+
+  // HOJA 9: RESUMEN_MODALIDAD (SICOES CM-291/26 Módulo 7)
+  const modalityRows: Array<Array<string | number>> = [
+    [
+      "Microbús Urbano Tradicional (Patrón Activo)",
+      "Nissan Civilian (Referencia Oficial)",
+      activeFuelType.name,
+      fleet,
+      Number(unitKm.toFixed(2)),
+      Number(unitPax.toFixed(2)),
+      Number(ipk.toFixed(4)),
+      Number(opex.toFixed(2)),
+      Number(depreciation.toFixed(2)),
+      Number(effectiveReserve.toFixed(2)),
+      Number(allowedReturn.toFixed(2)),
+      Number(regulatoryCost.toFixed(2)),
+      Number(technicalAdultFare.toFixed(4))
+    ],
+    ...vehicleTypes.map((vt) => {
+      const vtFuelCode = (vt.fuel_types?.code ?? 'diesel') as 'diesel' | 'gasoline' | 'gnv' | 'electric' | 'hybrid_diesel' | 'hybrid_gasoline' | 'hydrogen';
+      const vtOut = calculateTariffSystem({
+        fleetActive: params.fleet_active,
+        kmNetworkDay: params.km_network_day,
+        demandNetworkDay: params.demand_network_day,
+        operatingDaysMonth: params.operating_days_month,
+        turnsDay: params.turns_day,
+        fuelType: {
+          code: vtFuelCode,
+          name: vt.fuel_types?.name || activeFuelType.name,
+          unit: vt.fuel_types?.unit || activeFuelType.unit,
+        },
+        fuelPricePerUnit: params.fuel_price_bs_l,
+        fuelEfficiency: vt.fuel_efficiency || params.fuel_efficiency_km_l,
+        idleCongestionFactor: vt.idle_congestion_factor || params.idle_congestion_factor,
+        driverSalary: params.driver_salary_bs,
+        laborChargesFactor: params.labor_charges_factor,
+        driversPerVehicle: 1,
+        maintenanceMonthly: params.maintenance_monthly_bs,
+        maintenanceVarShare: params.maintenance_var_share,
+        maintenanceFixedShare: params.maintenance_fixed_share,
+        otherFixedMonthly: params.other_fixed_monthly_bs,
+        vehicleReplacementValue: vt.replacement_value || params.vehicle_replacement_value_bs,
+        vehicleResidualValue: vt.residual_value || params.vehicle_residual_value_bs,
+        vehicleUsefulLifeMonths: vt.useful_life_months || params.vehicle_useful_life_months,
+        capitalReturnRateAnnual: params.capital_return_rate_annual,
+        replacementReserveMonthly: effectiveReserve,
+        fareCategories: buildFareCatsForScenario(activeScenario),
+        demandFactor: activeScenario.demandFactor,
+        fuelPriceFactor: activeScenario.fuelPriceFactor,
+      });
+      return [
+        vt.transport_modes?.name || 'Modalidad Registrada',
+        `${vt.brand} ${vt.model}`,
+        vt.fuel_types?.name || activeFuelType.name,
+        fleet,
+        Number(vtOut.kmPerUnitMonth.toFixed(2)),
+        Number(vtOut.paxPerUnitMonth.toFixed(2)),
+        Number(vtOut.ipkSystem.toFixed(4)),
+        Number(vtOut.costs.opexCash.toFixed(2)),
+        Number(vtOut.costs.depreciation.toFixed(2)),
+        Number((vtOut.costs.replacementReserve ?? 0).toFixed(2)),
+        Number(vtOut.costs.capitalReturn.toFixed(2)),
+        Number(vtOut.costs.totalRegulatory.toFixed(2)),
+        Number(vtOut.technicalAdultFare.toFixed(4))
+      ];
+    })
+  ];
+  const modalitySheetData = [
+    ["GOBIERNO AUTÓNOMO MUNICIPAL DE SUCRE — RESUMEN DE RESULTADOS POR MODALIDAD"],
+    ["Evaluación técnica diferenciada por modalidad y tecnología vehicular (SICOES CM-291/26 · Módulo 7)"],
+    [],
+    [
+      "Modalidad",
+      "Vehículo de Referencia",
+      "Combustible",
+      "Flota Activa",
+      "Km / Unidad / Mes",
+      "Pax / Unidad / Mes",
+      "IPK (pax/km)",
+      "OPEX Caja (Bs/mes)",
+      "Depreciación (Bs/mes)",
+      "Reserva Reposición (Bs/mes)",
+      "Retorno WACC (Bs/mes)",
+      "Costo Regulatorio Total (Bs/mes)",
+      "Tarifa Técnica Adulto (Bs)"
+    ],
+    ...modalityRows
+  ];
+  const wsModality = XLSX.utils.aoa_to_sheet(modalitySheetData);
+  XLSX.utils.book_append_sheet(wb, wsModality, "RESUMEN_MODALIDAD");
+
+  // HOJA 10: BITÁCORA DE AUDITORÍA (SOLO SI ES SUPERADMIN)
   if (isSuperAdmin) {
     const auditData = [
       ["Fecha y Hora", "Usuario", "Rol", "Organización", "Acción", "Parámetro / Entidad", "Justificación Técnica Registrada"],

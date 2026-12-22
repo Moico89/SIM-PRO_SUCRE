@@ -49,6 +49,7 @@ export function calculateTariffSystem(input: TariffCalculationInput): TariffCalc
     vehicleResidualValue,
     vehicleUsefulLifeMonths,
     capitalReturnRateAnnual,
+    replacementReserveMonthly = 0,
     fareCategories,
     demandFactor = 1.0,
     fuelPriceFactor = 1.0,
@@ -109,7 +110,8 @@ export function calculateTariffSystem(input: TariffCalculationInput): TariffCalc
     capitalReturnRateAnnual,
   });
 
-  const totalRegulatory = opexCash + capitalTotalMonthly;
+  const normalizedReserveMonthly = Math.max(0, replacementReserveMonthly);
+  const totalRegulatory = opexCash + capitalTotalMonthly + normalizedReserveMonthly;
 
   // ── 4. Cómputo de Tarifas y Flujos Financieros ──
   const fareResults = computeFares({
@@ -173,6 +175,7 @@ export function calculateTariffSystem(input: TariffCalculationInput): TariffCalc
       otherFixed: otherFixedMonthly,
       opexCash,
       depreciation: depreciationMonthly,
+      replacementReserve: normalizedReserveMonthly,
       capitalReturn: capitalReturnMonthly,
       totalRegulatory,
     },

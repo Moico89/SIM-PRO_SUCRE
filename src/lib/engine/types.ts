@@ -151,6 +151,8 @@ export interface TariffCalculationInput {
   vehicleResidualValue: number;
   vehicleUsefulLifeMonths: number;
   capitalReturnRateAnnual: number;   // WACC (ej: 0.11 = 11%)
+  /** Provisión adicional de reposición separada de la depreciación (opcional, default 0) */
+  replacementReserveMonthly?: number;
 
   // ── Categorías de Demanda ──
   fareCategories: FareCategoryInput[];
@@ -176,8 +178,9 @@ export interface CostBreakdown {
   /** OPEX efectivo en caja (A + B) */
   opexCash: number;
   depreciation: number;
+  replacementReserve?: number;
   capitalReturn: number;
-  /** Costo Regulatorio Total = OPEX + Depreciación + WACC */
+  /** Costo Regulatorio Total = OPEX + Depreciación + Reserva Reposición + WACC */
   totalRegulatory: number;
 }
 

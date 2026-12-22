@@ -2,17 +2,44 @@
 
 import React from 'react';
 import type { SystemParameters } from '@/types/database';
+import {
+  FIXED_COST_SUBCONCEPTS,
+  getDataSourceDisplay,
+  normalizeSystemParameters,
+} from '@/lib/parameters/fixed-costs';
+import { PARAMETER_RANGES, type EditableParameterField } from '@/lib/validations/parameters';
 
 interface SheetSupuestosParametrosProps {
   params: SystemParameters;
 }
 
 export default function SheetSupuestosParametros({ params }: SheetSupuestosParametrosProps) {
-  const kmMes = (params.km_network_day / params.fleet_active) * params.operating_days_month;
-  const paxMes = (params.demand_network_day / params.fleet_active) * params.operating_days_month;
-  const kmDiaUnidad = params.km_network_day / params.fleet_active;
-  const paxDiaUnidad = params.demand_network_day / params.fleet_active;
-  const ipk = params.demand_network_day / params.km_network_day;
+  const normalized = normalizeSystemParameters(params);
+  const kmMes = (normalized.km_network_day / normalized.fleet_active) * normalized.operating_days_month;
+  const paxMes = (normalized.demand_network_day / normalized.fleet_active) * normalized.operating_days_month;
+  const kmDiaUnidad = normalized.km_network_day / normalized.fleet_active;
+  const paxDiaUnidad = normalized.demand_network_day / normalized.fleet_active;
+  const ipk = normalized.demand_network_day / normalized.km_network_day;
+
+  const provenanceFields: Array<{ key: EditableParameterField; value: number }> = [
+    { key: 'fuel_price_bs_l', value: normalized.fuel_price_bs_l },
+    { key: 'fuel_efficiency_km_l', value: normalized.fuel_efficiency_km_l },
+    { key: 'maintenance_monthly_bs', value: normalized.maintenance_monthly_bs },
+    { key: 'driver_salary_bs', value: normalized.driver_salary_bs },
+    { key: 'fleet_active', value: normalized.fleet_active },
+    { key: 'turns_day', value: normalized.turns_day },
+    { key: 'operating_days_month', value: normalized.operating_days_month },
+    { key: 'demand_network_day', value: normalized.demand_network_day },
+    { key: 'km_network_day', value: normalized.km_network_day },
+    ...FIXED_COST_SUBCONCEPTS.map((sub) => ({
+      key: sub.key as EditableParameterField,
+      value: normalized[sub.key] ?? sub.defaultValue,
+    })),
+    {
+      key: 'replacement_reserve_monthly_bs',
+      value: normalized.replacement_reserve_monthly_bs ?? 0,
+    },
+  ];
 
   return (
     <div className="space-y-6">
@@ -205,6 +232,50 @@ export default function SheetSupuestosParametros({ params }: SheetSupuestosParam
               </span>
             </div>
           </div>
+        </div>
+      </div>
+
+      {/* Sección 4: Procedencia y Trazabilidad de Datos (SICOES Módulos 2 y 5) */}
+      <div className="bg-white rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs">
+        <div className="px-5 py-3 border-b border-slate-100 bg-slate-50/70 flex flex-wrap justify-between items-center gap-2">
+          <h3 className="text-xs font-bold text-slate-900 uppercase tracking-wider">
+            4. Procedencia, Fecha y Responsable de Cada Parámetro
+          </h3>
+          <span className="text-[10px] font-semibold px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 border border-slate-200">
+            Registro documental SICOES CM-291/26
+          </span>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left text-xs border-collapse">
+            <thead>
+              <tr className="bg-slate-100 text-slate-700 font-bold border-b border-slate-200">
+                <th className="py-2.5 px-3">Parámetro</th>
+                <th className="py-2.5 px-3 text-right">Valor</th>
+                <th className="py-2.5 px-3">Unidad</th>
+                <th className="py-2.5 px-3">Fuente de Información</th>
+                <th className="py-2.5 px-3">Fecha</th>
+                <th className="py-2.5 px-3">Responsable</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y divide-slate-100 text-slate-700">
+              {provenanceFields.map((item) => {
+                const spec = PARAMETER_RANGES[item.key];
+                const src = getDataSourceDisplay(normalized, item.key);
+                return (
+                  <tr key={item.key} className="hover:bg-slate-50">
+                    <td className="py-2 px-3 font-semibold text-slate-900">{spec.label}</td>
+                    <td className="py-2 px-3 text-right font-mono font-bold">
+                      {item.value.toFixed(item.value % 1 !== 0 ? 2 : 0)}
+                    </td>
+                    <td className="py-2 px-3 text-slate-500">{spec.unit}</td>
+                    <td className="py-2 px-3 text-slate-700">{src.source_name}</td>
+                    <td className="py-2 px-3 text-slate-500 font-mono text-[11px]">{src.source_date}</td>
+                    <td className="py-2 px-3 text-slate-700">{src.source_responsible}</td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
         </div>
       </div>
     </div>

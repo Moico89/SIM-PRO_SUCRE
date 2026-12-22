@@ -12,11 +12,19 @@ import { logError } from '@/lib/logger';
 import { calculateTariffSystem } from '@/lib/engine/calculator';
 import { calculateFuelCost } from '@/lib/engine/modules/fuel-cost';
 import { exportDynamicExcelWorkbook } from '@/lib/export/excel-generator';
-import type { UpdateParameterInput } from '@/lib/validations/parameters';
+import {
+  FIXED_COST_SUBCONCEPTS,
+  computeOtherFixedMonthly,
+  getDataSourceDisplay,
+  isFixedCostSubconceptKey,
+  normalizeSystemParameters,
+} from '@/lib/parameters/fixed-costs';
+import { PARAMETER_RANGES, type UpdateParameterInput } from '@/lib/validations/parameters';
 import AuthModal from '@/components/AuthModal';
 import AdminUsersPanel from '@/components/AdminUsersPanel';
 import LandingPage from '@/components/LandingPage';
 import ScenarioManagerModal from '@/components/ScenarioManagerModal';
+import ImportExcelModal from '@/components/ImportExcelModal';
 import SheetMantenimientoNissan from '@/components/excel-sheets/SheetMantenimientoNissan';
 import SheetSupuestosParametros from '@/components/excel-sheets/SheetSupuestosParametros';
 import SheetCostosOperacionCov from '@/components/excel-sheets/SheetCostosOperacionCov';
@@ -65,7 +73,9 @@ export default function DashboardView({
   const [activeTab, setActiveTab] = useState<TabType>('resumen');
   
   // Parámetros, Tarifas y Bitácora
-  const [params, setParams] = useState<SystemParameters>(initialParameters);
+  const [params, setParams] = useState<SystemParameters>(() =>
+    normalizeSystemParameters(initialParameters)
+  );
   const [fares, setFares] = useState<FareCategory[]>(initialFares);
   const [logs, setLogs] = useState<AuditLog[]>(initialLogs);
   
@@ -95,10 +105,14 @@ export default function DashboardView({
   const [activeVehicleId, setActiveVehicleId] = useState<string>('');
   const [activeFuelType, setActiveFuelType] = useState<{code: FuelCode, name: string, unit: string}>({ code: 'diesel', name: 'Diésel', unit: 'litro' });
   
-  // Modal de edición de parámetros
+  // Modal de edición de parámetros e importación masiva
   const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+  const [isImportModalOpen, setIsImportModalOpen] = useState(false);
   const [editField, setEditField] = useState<EditableParameterField>('fuel_price_bs_l');
   const [editValue, setEditValue] = useState<number>(params.fuel_price_bs_l);
+  const [editSourceName, setEditSourceName] = useState<string>('');
+  const [editSourceDate, setEditSourceDate] = useState<string>('');
+  const [editSourceResponsible, setEditSourceResponsible] = useState<string>('');
   const [justification, setJustification] = useState('');
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [statusMessage, setStatusMessage] = useState<{ text: string; type: 'success' | 'error' } | null>(null);
@@ -347,6 +361,7 @@ export default function DashboardView({
       vehicleResidualValue: params.vehicle_residual_value_bs,
       vehicleUsefulLifeMonths: params.vehicle_useful_life_months,
       capitalReturnRateAnnual: params.capital_return_rate_annual,
+      replacementReserveMonthly: params.replacement_reserve_monthly_bs ?? 0,
       fareCategories: _engineFareCategories,
       demandFactor: activeScenario.demandFactor,
       fuelPriceFactor: activeScenario.fuelPriceFactor,
@@ -460,6 +475,8 @@ export default function DashboardView({
       exportDynamicExcelWorkbook({
         activeScenario,
         activeScenarioId,
+        scenarios,
+        vehicleTypes: initialVehicleTypes,
         userEmail,
         isSuperAdmin,
         params,
@@ -475,6 +492,7 @@ export default function DashboardView({
         regulatoryCost,
         opex,
         depreciation,
+        replacementReserve: params.replacement_reserve_monthly_bs ?? 0,
         allowedReturn,
         ipk,
         fleet,
@@ -508,8 +526,16 @@ export default function DashboardView({
       alert(`Acceso denegado: El rol '${activeRole}' no tiene permisos para modificar parámetros oficiales.`);
       return;
     }
+    const src = getDataSourceDisplay(params, field);
     setEditField(field);
     setEditValue(currentValue);
+    setEditSourceName(src.source_name === 'No registrado' ? '' : src.source_name);
+    setEditSourceDate(
+      src.source_date === 'No registrado' ? new Date().toISOString().slice(0, 10) : src.source_date
+    );
+    setEditSourceResponsible(
+      src.source_responsible === 'No registrado' ? '' : src.source_responsible
+    );
     setJustification('');
     setIsEditModalOpen(true);
   };
@@ -524,7 +550,7 @@ export default function DashboardView({
     setIsSubmitting(true);
     setStatusMessage(null);
 
-    const prevVal = params[editField];
+    const prevVal = params[editField] ?? 0;
     const nVal = Number(editValue);
 
     // P1-05 & P1-08: Validar y persistir en servidor ANTES de actualizar estado o bitácora
@@ -536,6 +562,9 @@ export default function DashboardView({
         field: editField,
         newValue: nVal,
         justification: justification,
+        sourceName: editSourceName.trim() || undefined,
+        sourceDate: editSourceDate.trim() || undefined,
+        sourceResponsible: editSourceResponsible.trim() || undefined,
       });
     } catch (err) {
       setIsSubmitting(false);
@@ -577,12 +606,27 @@ export default function DashboardView({
       }
     }
 
-    setParams(prev => ({
-      ...prev,
-      [editField]: nVal,
-      ...(coupledKmDay !== null ? { km_network_day: coupledKmDay } : {}),
-      version: prev.version + 1,
-    }));
+    setParams(prev => {
+      const next: SystemParameters = {
+        ...prev,
+        [editField]: nVal,
+        ...(coupledKmDay !== null ? { km_network_day: coupledKmDay } : {}),
+        ...(serverRes.dataSource
+          ? {
+              data_sources: {
+                ...(prev.data_sources ?? {}),
+                [editField]: serverRes.dataSource,
+              },
+            }
+          : {}),
+        version: prev.version + 1,
+      };
+      if (isFixedCostSubconceptKey(editField) || editField === 'operating_days_month') {
+        next.other_fixed_monthly_bs =
+          serverRes.otherFixedMonthlyBs ?? computeOtherFixedMonthly(next);
+      }
+      return next;
+    });
 
     const confirmedLog: AuditLog = serverRes.auditEntry
       ? {
@@ -1460,16 +1504,29 @@ export default function DashboardView({
             <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
               {/* Parámetros Auditados */}
               <div className="bg-white rounded-3xl border border-slate-200/80 p-5 shadow-xs space-y-4">
-                <div className="flex justify-between items-center">
+                <div className="flex flex-wrap justify-between items-center gap-2">
                   <div>
                     <h3 className="text-sm font-bold text-slate-900">Parámetros Operativos del Sistema</h3>
-                    <p className="text-[11px] text-slate-500">Valores auditados de la red y del microbús Nissan Civilian</p>
+                    <p className="text-[11px] text-slate-500">
+                      Valores editables con validación de rangos, procedencia y auditoría (SICOES CM-291/26)
+                    </p>
                   </div>
-                  <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
-                    canEdit ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-600'
-                  }`}>
-                    {canEdit ? 'Edición Habilitada' : 'Solo Lectura'}
-                  </span>
+                  <div className="flex items-center gap-2">
+                    {canEdit && (
+                      <button
+                        type="button"
+                        onClick={() => setIsImportModalOpen(true)}
+                        className="px-2.5 py-1 rounded-xl text-[10px] font-bold bg-[#1F2328] hover:bg-slate-800 text-[#E5A918] border border-slate-700 transition-colors cursor-pointer whitespace-nowrap"
+                      >
+                        Importar .xlsx
+                      </button>
+                    )}
+                    <span className={`text-[10px] px-2.5 py-0.5 rounded-full font-bold uppercase tracking-wider ${
+                      canEdit ? 'bg-blue-100 text-blue-800 border border-blue-200' : 'bg-slate-100 text-slate-600'
+                    }`}>
+                      {canEdit ? 'Edición Habilitada' : 'Solo Lectura'}
+                    </span>
+                  </div>
                 </div>
                 <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
                   {[
@@ -1479,37 +1536,51 @@ export default function DashboardView({
                     { key: 'driver_salary_bs' as const, label: 'Salario Chofer Profesional', val: params.driver_salary_bs, unit: 'Bs/mes (+8,33% aguinaldo)' },
                     { key: 'fleet_active' as const, label: 'Flota Activa en Servicio', val: params.fleet_active, unit: 'vehículos' },
                     { key: 'turns_day' as const, label: 'Vueltas por Día / Unidad', val: params.turns_day, unit: 'vueltas/día' },
+                    { key: 'operating_days_month' as const, label: 'Días Operativos al Mes', val: params.operating_days_month, unit: 'días/mes' },
                     { key: 'demand_network_day' as const, label: 'Demanda Diaria Total', val: params.demand_network_day, unit: 'pasajeros/día' },
-                    { key: 'km_network_day' as const, label: 'Producción de Red (GPS)', val: params.km_network_day, unit: 'km/día' }
-                  ].map(item => (
-                    <div
-                      key={item.key}
-                      onClick={() => canEdit && handleOpenEdit(item.key, item.val)}
-                      className={`p-3 rounded-2xl border flex justify-between items-center transition-all ${
-                        canEdit
-                          ? 'border-slate-200/80 hover:border-blue-500 hover:bg-blue-50/30 cursor-pointer shadow-2xs active:scale-98'
-                          : 'border-slate-100 bg-slate-50 cursor-not-allowed opacity-90'
-                      }`}
-                    >
-                      <div>
-                        <div className="text-[11px] font-bold text-slate-700">{item.label}</div>
-                        <div className="text-[10px] text-slate-400">{item.unit}</div>
-                      </div>
-                      <div className="text-right">
-                        <span className="text-xs font-black text-slate-900 font-mono">
-                          {fmt(item.val, item.val % 1 !== 0 ? 2 : 0)}
-                        </span>
-                        {canEdit && (
-                          <span className="flex items-center justify-end gap-1 text-[9px] text-blue-600 font-bold mt-0.5">
-                            <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
-                            </svg>
-                            Editar
+                    { key: 'km_network_day' as const, label: 'Producción de Red (GPS)', val: params.km_network_day, unit: 'km/día' },
+                    { key: 'replacement_reserve_monthly_bs' as const, label: 'Reserva de Reposición (Separada)', val: params.replacement_reserve_monthly_bs ?? 0, unit: 'Bs/mes (base 0)' },
+                    ...FIXED_COST_SUBCONCEPTS.map((sub) => ({
+                      key: sub.key,
+                      label: sub.label,
+                      val: params[sub.key] ?? sub.defaultValue,
+                      unit: sub.unitLabel,
+                    })),
+                  ].map(item => {
+                    const src = getDataSourceDisplay(params, item.key);
+                    return (
+                      <div
+                        key={item.key}
+                        onClick={() => canEdit && handleOpenEdit(item.key, item.val)}
+                        className={`p-3 rounded-2xl border flex justify-between items-start gap-2 transition-all ${
+                          canEdit
+                            ? 'border-slate-200/80 hover:border-[#D32F2F] hover:bg-red-50/20 cursor-pointer shadow-2xs active:scale-98'
+                            : 'border-slate-100 bg-slate-50 cursor-not-allowed opacity-90'
+                        }`}
+                      >
+                        <div className="min-w-0">
+                          <div className="text-[11px] font-bold text-slate-700 leading-snug">{item.label}</div>
+                          <div className="text-[10px] text-slate-400">{item.unit}</div>
+                          <div className="text-[9px] text-slate-500 mt-1 truncate" title={`Fuente: ${src.source_name} | Resp: ${src.source_responsible}`}>
+                            Fuente: {src.source_name}
+                          </div>
+                        </div>
+                        <div className="text-right shrink-0">
+                          <span className="text-xs font-black text-slate-900 font-mono">
+                            {fmt(item.val, item.val % 1 !== 0 ? 2 : 0)}
                           </span>
-                        )}
+                          {canEdit && (
+                            <span className="flex items-center justify-end gap-1 text-[9px] text-[#D32F2F] font-bold mt-0.5">
+                              <svg className="w-2.5 h-2.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M15.232 5.232l3.536 3.536m-2.036-5.036a2.5 2.5 0 113.536 3.536L6.5 21.036H3v-3.572L16.732 3.732z" />
+                              </svg>
+                              Editar
+                            </span>
+                          )}
+                        </div>
                       </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               </div>
 
@@ -1551,8 +1622,12 @@ export default function DashboardView({
                     <strong className="text-slate-900 font-mono">Bs. {fmt(opex, 2)} / mes</strong>
                   </div>
                   <div className="flex justify-between">
-                    <span className="text-slate-600">Reserva de Reposición Vehicular (10 años):</span>
+                    <span className="text-slate-600">Depreciación Lineal del Activo ({params.vehicle_useful_life_months} meses):</span>
                     <strong className="text-slate-900 font-mono">Bs. {fmt(depreciation, 2)} / mes</strong>
+                  </div>
+                  <div className="flex justify-between">
+                    <span className="text-slate-600">Reserva o Provisión para Reposición (separada):</span>
+                    <strong className="text-slate-900 font-mono">Bs. {fmt(params.replacement_reserve_monthly_bs ?? 0, 2)} / mes</strong>
                   </div>
                   <div className="flex justify-between">
                     <span className="text-slate-600">Retorno Justo al Capital (11% WACC):</span>
@@ -1832,6 +1907,35 @@ export default function DashboardView({
         onSelectScenario={(scId) => setActiveScenarioId(scId)}
       />
 
+      {/* Modal de Importación Masiva Estructurada (.xlsx) */}
+      <ImportExcelModal
+        isOpen={isImportModalOpen}
+        onClose={() => setIsImportModalOpen(false)}
+        params={params}
+        onImportApplied={({ appliedValues, otherFixedMonthlyBs, auditEntries }) => {
+          setParams((prev) => {
+            const next: SystemParameters = {
+              ...prev,
+              ...appliedValues,
+              version: prev.version + 1,
+            };
+            if (otherFixedMonthlyBs !== undefined) {
+              next.other_fixed_monthly_bs = otherFixedMonthlyBs;
+            } else {
+              next.other_fixed_monthly_bs = computeOtherFixedMonthly(next);
+            }
+            return next;
+          });
+          if (auditEntries.length > 0) {
+            setLogs((prev) => [...auditEntries.reverse(), ...prev]);
+          }
+          setStatusMessage({
+            text: `Importación masiva aplicada exitosamente (${Object.keys(appliedValues).length} parámetros auditados).`,
+            type: 'success',
+          });
+        }}
+      />
+
       {/* Modal de Edición de Parámetros */}
       {isEditModalOpen && (
         <div className="fixed inset-0 bg-slate-950/70 backdrop-blur-xs flex items-center justify-center p-4 z-50 animate-in fade-in duration-150">
@@ -1875,6 +1979,47 @@ export default function DashboardView({
                   onChange={e => setEditValue(Number(e.target.value))}
                   required
                   className="w-full p-2.5 border border-slate-300 rounded-xl text-sm font-mono font-bold focus:ring-2 focus:ring-blue-500 outline-none"
+                />
+                <span className="text-[10px] text-slate-500 block mt-1">
+                  Rango permitido: {PARAMETER_RANGES[editField].min} – {PARAMETER_RANGES[editField].max} {PARAMETER_RANGES[editField].unit}
+                </span>
+              </div>
+
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                    Fuente Documental:
+                  </label>
+                  <input
+                    type="text"
+                    value={editSourceName}
+                    onChange={e => setEditSourceName(e.target.value)}
+                    placeholder="Ej: Resolución ANH / Acta"
+                    className="w-full p-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+                <div>
+                  <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                    Responsable:
+                  </label>
+                  <input
+                    type="text"
+                    value={editSourceResponsible}
+                    onChange={e => setEditSourceResponsible(e.target.value)}
+                    placeholder="Ej: GAM Sucre"
+                    className="w-full p-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none"
+                  />
+                </div>
+              </div>
+              <div>
+                <label className="block text-[10px] font-bold text-slate-600 uppercase mb-1">
+                  Fecha de Fuente:
+                </label>
+                <input
+                  type="date"
+                  value={editSourceDate}
+                  onChange={e => setEditSourceDate(e.target.value)}
+                  className="w-full p-2 border border-slate-300 rounded-xl text-xs focus:ring-2 focus:ring-blue-500 outline-none"
                 />
               </div>
 

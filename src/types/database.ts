@@ -148,6 +148,14 @@ export interface NegotiationSession {
   updated_at: string;
 }
 
+export interface DataSourceMetadata {
+  source_name: string;
+  source_date: string;
+  source_responsible: string;
+  updated_by?: string;
+  updated_at?: string;
+}
+
 export interface SystemParameters {
   id: string;
   session_id: string;
@@ -165,6 +173,18 @@ export interface SystemParameters {
   maintenance_var_share: number;
   maintenance_fixed_share: number;
   other_fixed_monthly_bs: number;
+  /** Subconceptos editables de otros costos fijos (SICOES CM-291/26 Módulo 4B) */
+  soat_monthly_bs?: number;
+  municipal_tax_monthly_bs?: number;
+  itv_monthly_bs?: number;
+  union_fee_monthly_bs?: number;
+  daily_roll_bs?: number;
+  operating_card_monthly_bs?: number;
+  third_party_insurance_monthly_bs?: number;
+  /** Provisión adicional de reposición separada de la depreciación (default 0) */
+  replacement_reserve_monthly_bs?: number;
+  /** Procedencia auditable por parámetro (SICOES CM-291/26 Módulos 2 y 5) */
+  data_sources?: Record<string, DataSourceMetadata>;
   vehicle_replacement_value_bs: number;
   vehicle_residual_value_bs: number;
   vehicle_useful_life_months: number;
